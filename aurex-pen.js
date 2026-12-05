@@ -29,6 +29,19 @@ const Snd = (() => {
   const noise = (d, v = 0.3, hp = 400, lp = 6000) => { const a = ctx(); if (!a) return; const n = a.sampleRate * d, b = a.createBuffer(1, n, a.sampleRate), x = b.getChannelData(0); for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / n); const s = a.createBufferSource(); s.buffer = b; const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = Math.sqrt(hp * lp); f.Q.value = 0.5; const g = a.createGain(); g.gain.value = v; s.connect(f); f.connect(g); g.connect(master); s.start(); };
   return {
     unlock: ctx,
+    // AUREX FIRST PERSON INTRO: footsteps (wet = tunnel echo), tunnel chime and the synthesised score of the ceremony
+    step(v, wet) { tone(88, 0.07, 'sine', v, 58); noise(0.06, v * 0.8, 160, 1100); if (wet > 0.1) setTimeout(() => { tone(80, 0.12, 'sine', v * wet * 0.6, 55); noise(0.1, v * wet * 0.4, 160, 900); }, 95); },
+    chime() { [660, 880, 1320].forEach((f, i) => later(i * 160, () => tone(f, 0.9, 'sine', 0.12))); },
+    music(e) {
+      const v = e.v || 0.08;
+      if (e.kind === 'drone') (e.f || []).forEach(f => { tone(f, e.d, 'sawtooth', v * 0.5); tone(f / 2, e.d, 'sine', v); });
+      else if (e.kind === 'pad') (e.f || []).forEach(f => { tone(f, e.d, 'triangle', v); tone(f * 1.003, e.d, 'sawtooth', v * 0.25); });
+      else if (e.kind === 'strings') (e.f || []).forEach(f => { tone(f, e.d, 'sawtooth', v); tone(f * 2, e.d, 'triangle', v * 0.5); });
+      else if (e.kind === 'timp') { tone(e.f, 0.55, 'sine', v * 1.8, e.f * 0.6); noise(0.12, v * 0.5, 80, 900); }
+      else if (e.kind === 'brass') { tone(e.f, e.d, 'sawtooth', v); tone(e.f * 2, e.d, 'square', v * 0.25); tone(e.f * 0.5, e.d, 'sawtooth', v * 0.4); }
+      else if (e.kind === 'riser') noise(e.d, v, 600, 9000);
+      else if (e.kind === 'hit') { tone(48, 1.2, 'sine', v, 30); noise(0.8, v * 0.7, 100, 3000); }
+    },
     mute(on) { Snd._muted = !!on; ctx(); if (master) master.gain.value = on ? 0 : 0.5; },
     whistle() { tone(2900, 0.5, 'sine', 0.22); tone(3100, 0.5, 'sine', 0.16); },
     kick() { tone(150, 0.12, 'sine', 0.55, 60); noise(0.08, 0.35, 300, 3000); },
@@ -219,6 +232,85 @@ function runCeremony(cer, pre, base, elapsed) {
   };
   return true;
 }
+
+/* ------------------------------------------------------------------ AUREX FIRST PERSON INTRO (client)
+ * The ceremony is drawn by aurex-pen-3d.js from the server clock; this part owns the player's head input, captions, sound and the clean hand-over to the match camera. */
+const FPI = window.AurexFpIntro || null;
+let fpOn = false, fpBeginAt = 0, fpDur = 0, fpMusic = 0, fpStick = { x: 0, y: 0, id: -1 }, fpDrag = null, fpLast = 0, fpCapKey = '', fpPos = { x: 0, z: 0 };
+const fpImg = url => { const im = new Image(); im.src = url; return im; };
+function fpEvent(e, catchup) {
+  if (Snd._muted) return;
+  switch (e.ev) {
+    case 'ambience': Snd.ambience(); break; case 'crowd': Snd.crowd(e.v, 1.4); break; case 'floods': Snd.whoosh(); break; case 'roar': Snd.roar(!!e.big); break; case 'chime': Snd.chime(); break;
+    case 'flames': case 'boom': Snd.boom(); break; case 'burst': Snd.boom(); Snd.whoosh(); break; case 'whistle': Snd.whistle(); break; case 'coin': Snd.beep(); break;
+    case 'fanfare': Snd.fanfare(); break; case 'hush': Snd.crowd(0.08, 1.5); break; case 'heart': Snd.heart(true); break;
+  }
+}
+/** Starts (or resumes at the right second) the ceremony. d.fp = { introAt, introMs, openers } from the server. Returns false if it cannot run (the classic intro is used then). */
+function fpBegin(d) {
+  if (!FPI || !d.fp || !Gfx.fpStart) return false;
+  const teams = players.map(p => ({ name: p.team.name, colors: p.team.club && p.team.club.colors, crest: fpImg(crest(p.team)), members: p.members.map(m => m.username) }));
+  role = 'none'; if (!Gfx.fpStart({ t0: d.fp.introAt, dur: d.fp.introMs, localUser: REP ? null : uid, openers: d.fp.openers, teams, onEvent: fpEvent })) return false;
+  fpOn = true; fpBeginAt = d.fp.introAt; fpDur = d.fp.introMs; fpLast = performance.now(); fpCapKey = '';
+  const ts0 = FPI.tsOf(srv() - fpBeginAt, fpDur); fpMusic = FPI.score().findIndex(e => e.t > ts0); if (fpMusic < 0) fpMusic = 1e9;
+  show('hud', false); show('intro', false); show('fp', true); $('fp').classList.toggle('me', !REP && Gfx.fpState().local); $('fp').classList.toggle('touch', matchMedia('(pointer:coarse)').matches);
+  text('fpHint', matchMedia('(pointer:coarse)').matches ? 'Drag the screen or use the stick to look around' : 'Click, then move the mouse to look around (Esc frees it) · arrow keys / right stick also work · G auto-look · K skip');
+  text('conn', ''); text('role', ''); text('hint', '');
+  const cer = d.ceremony; if (cer && window.AurexCeremony) {                          // cup opening / semi / final: the title cards run on top of the first seconds
+    const el = Math.max(0, srv() - fpBeginAt), pre = cer.preMs || 0; if (el < pre && AurexCeremony.play(cer, { players, preMs: pre, elapsedMs: el, crest, snd: Snd })) $('cerSkip').onclick = () => AurexCeremony.stop();
+  }
+  return true;
+}
+function fpUiStop() {
+  if (!fpOn) return; fpOn = false; show('fp', false); fpStick = { x: 0, y: 0, id: -1 }; fpDrag = null; $('fpKnob').classList.remove('p'); if (document.pointerLockElement) document.exitPointerLock();
+  if (window.AurexCeremony) AurexCeremony.stop();
+}
+function fpFrame() {
+  if (!fpOn) return; const now = performance.now(), dt = Math.min(0.1, (now - fpLast) / 1000); fpLast = now;
+  const st = Gfx.fpState(); if (!st) { fpUiStop(); return; }
+  // input → head (only a head angle: nothing here can move the body)
+  if (st.local && !st.locked) {
+    let dx = 0, dy = 0; const gp = (navigator.getGamepads && navigator.getGamepads()[0]) || null;
+    if (gp) { const ax = gp.axes[2] || 0, ay = gp.axes[3] || 0; if (Math.abs(ax) > 0.15) dx += ax * 2.6 * dt; if (Math.abs(ay) > 0.15) dy += ay * 1.9 * dt; }
+    dx += fpStick.x * 2.4 * dt; dy += fpStick.y * 1.8 * dt;
+    dx += ((keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0)) * 1.7 * dt; dy += ((keys.has('ArrowDown') ? 1 : 0) - (keys.has('ArrowUp') ? 1 : 0)) * 1.3 * dt;
+    if (dx || dy) Gfx.fpInput(dx, dy);
+  }
+  const ts = st.ts; fpPos = st.pos;
+  const sc = FPI.score(); while (fpMusic < sc.length && sc[fpMusic].t <= ts) { if (!Snd._muted) Snd.music(sc[fpMusic]); fpMusic++; }       // the score (a late joiner starts in the middle of it)
+  st.step.slice(0, 3).forEach(e => { const dd = Math.hypot(e.x - fpPos.x, e.z - fpPos.z), wet = e.x < FPI.TUNNEL.mouthX ? 0.8 : 0.1; if (!Snd._muted) Snd.step(e.local ? 0.13 : clamp(0.16 / (1 + dd * 0.35), 0.01, 0.1), wet); });
+  const cap = FPI.CAPTIONS.find(c => ts >= c.t0 && ts < c.t1), key = cap ? cap.a + cap.fa : '';
+  if (key !== fpCapKey) {
+    fpCapKey = key; const box = $('fpCap'); box.classList.toggle('on', !!cap);
+    if (cap) { const tm = cap.team != null && players[cap.team] ? players[cap.team] : null; text('fpCapA', tm ? tm.team.name.toUpperCase() : cap.a); text('fpCapB', tm ? names(tm) : cap.b); text('fpCapFa', cap.fa); box.classList.toggle('team', !!tm); }
+  }
+  $('fpProg').firstElementChild.style.width = (ts / FPI.REF * 100).toFixed(1) + '%'; $('fp').classList.toggle('lock', st.locked); $('fp').classList.toggle('bars', ts < 88);
+  if (ts >= 98 && st.local) text('fpHint', 'Eyes on the penalty spot…'); else if (ts >= 88 && ts < 98 && st.local) text('fpHint', '');
+  $('fpAuto').textContent = 'AUTO-LOOK: ' + (st.auto ? 'ON' : 'OFF');
+  if (srv() - fpBeginAt > fpDur + 6000 && phase === 'intro') { fpUiStop(); Gfx.fpEnd(600); show('hud', true); text('hint', 'Waiting for the match to start…'); }      // never stuck in the ceremony
+}
+function fpBind() {
+  const cv = $('gl');
+  cv.addEventListener('pointerdown', e => {
+    if (!fpOn) return;
+    if (e.pointerType === 'mouse') { if (cv.requestPointerLock && !document.pointerLockElement) { try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (_) { } } fpDrag = { x: e.clientX, y: e.clientY, id: e.pointerId }; }
+    else if (fpStick.id < 0) fpDrag = { x: e.clientX, y: e.clientY, id: e.pointerId };
+  });
+  addEventListener('pointermove', e => {
+    if (!fpOn) return;
+    if (document.pointerLockElement === cv && e.pointerType === 'mouse') { Gfx.fpInput((e.movementX || 0) * 0.0024, (e.movementY || 0) * 0.0024); return; }
+    if (fpDrag && fpDrag.id === e.pointerId) { Gfx.fpInput((e.clientX - fpDrag.x) * 0.0032, (e.clientY - fpDrag.y) * 0.0032); fpDrag.x = e.clientX; fpDrag.y = e.clientY; }
+  });
+  const up = e => { if (fpDrag && fpDrag.id === e.pointerId) fpDrag = null; }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  const stk = $('fpStick'), set = e => { const r = stk.getBoundingClientRect(), rad = r.width / 2, dx = (e.clientX - (r.left + rad)) / rad, dy = (e.clientY - (r.top + rad)) / rad, m = Math.hypot(dx, dy) || 1, k = Math.min(1, m) / m; fpStick.x = dx * k; fpStick.y = dy * k; const kn = $('fpKnob'); kn.style.setProperty('--x', (fpStick.x * rad * 0.6).toFixed(0) + 'px'); kn.style.setProperty('--y', (fpStick.y * rad * 0.6).toFixed(0) + 'px'); };
+  stk.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fpStick.id = e.pointerId; stk.setPointerCapture(e.pointerId); $('fpKnob').classList.add('p'); set(e); });
+  stk.addEventListener('pointermove', e => { if (fpStick.id === e.pointerId) set(e); });
+  const rel = e => { if (fpStick.id !== e.pointerId) return; fpStick = { x: 0, y: 0, id: -1 }; const kn = $('fpKnob'); kn.classList.remove('p'); kn.style.setProperty('--x', '0px'); kn.style.setProperty('--y', '0px'); };
+  stk.addEventListener('pointerup', rel); stk.addEventListener('pointercancel', rel);
+  ['fpAuto', 'fpSkip'].forEach(id => $(id).addEventListener('pointerdown', e => e.stopPropagation()));
+  $('fpAuto').onclick = () => { $('fpAuto').blur(); const s = Gfx.fpState(); if (s) Gfx.fpAuto(!s.auto); };
+  $('fpSkip').onclick = () => { $('fpSkip').blur(); Gfx.fpSkip(); if (window.AurexCeremony) AurexCeremony.stop(); const sc = FPI.score(), ts = Gfx.fpState().ts; fpMusic = sc.findIndex(e => e.t > ts); if (fpMusic < 0) fpMusic = 1e9; };
+}
 function onMatchStart(d) {
   started = true; league = d.league; stage = d.stage || (d.league ? 'league' : 'friendly'); players = d.players; phase = 'intro';
   st = { kicks: [0, 0], goals: [0, 0], log: [[], []], first: d.first }; $('menu').classList.add('off'); show('hud', true); show('pad', false); Snd.unlock(); Snd.ambience();
@@ -226,6 +318,7 @@ function onMatchStart(d) {
   try { initGfx(); Gfx.setActors(actorList); } catch (e) { $('menu').classList.remove('off'); fatal('Graphics could not start: ' + e.message + '. Your browser/device needs WebGL — try Chrome or Safari, and turn on hardware acceleration.'); sock.emit('leave'); return; }
   const cer = d.ceremony || null, pre = cer ? (cer.preMs || 0) : 0, base = d.introMs - pre;
   Gfx.setClock(srv); renderBoard(); text('role', ''); text('hint', ''); show('runbar', false); show('power', false); show('curveui', false);
+  if (fpBegin(d)) return;                                              // AUREX FIRST PERSON INTRO; otherwise the classic walk-out below
   Gfx.startIntro(srv(), d.introMs, pre); Gfx.crowdCheer(true); Snd.roar(true);
   players.forEach((p, i) => { text('itn' + i, p.team.name); text('ipn' + i, names(p)); $('icr' + i).src = crest(p.team); });
   const it = $('intro'); it.className = ''; show('intro', true); const first = players[d.first];
@@ -238,11 +331,12 @@ function initGfx() {
   requestAnimationFrame(loop);
 }
 function safeLoop() { try { Gfx.render(); } catch (e) { if (!safeLoop.warned) { safeLoop.warned = true; console.error('render error', e); text('conn', 'Graphics error: ' + e.message); } } }
-function loop() { safeLoop(); tickClock(); inputFrame(); if (REP) repTick(); requestAnimationFrame(loop); }
+function loop() { safeLoop(); tickClock(); inputFrame(); fpFrame(); if (REP) repTick(); requestAnimationFrame(loop); }
 
 function onSync(d) {
   started = true; me = d.you; if (d.uid != null) uid = d.uid; league = d.league; stage = d.stage || (d.league ? 'league' : 'friendly'); players = d.room.players.filter(Boolean); st = { kicks: d.kicks, goals: d.goals, log: d.log, first: d.first }; cards = d.cards || [0, 0];
   $('menu').classList.add('off'); show('hud', true); buildActors(); initGfx(); Gfx.setActors(actorList); Gfx.setClock(srv); renderBoard(); text('conn', '');
+  if (d.phase === 'intro' && d.fp) { phase = 'intro'; if (fpOn) { fpUiStop(); Gfx.fpEnd(0); } if (fpBegin(d)) return; }        // reconnected during the ceremony: back into it at the right second
   if (d.turn && d.phase === 'aim') onTurn({ ...d.turn, ...d, k: d.turn.k }); else { phase = d.phase; Gfx.camera('result', true); text('hint', 'Reconnected — next kick coming up…'); }
 }
 
@@ -259,6 +353,7 @@ function setPressure(p) {
   Snd.heart(!!(p && p.hot)); Snd.crowd(p ? (p.hot ? 0.1 : 0.22) : 0.35, 0.6);
 }
 function onTurn(d) {
+  fpUiStop();                                   // first-person input off, the camera hands over smoothly (Gfx.stopIntro below)
   if (window.AurexCeremony) AurexCeremony.stop();
   clearLater(); hideCard(); show('hud', true); show('intro', false); $('fade').classList.remove('on'); Gfx.stopIntro(); turn = d; phase = 'aim'; started = true; role = d.shooterUser === uid ? 'shooter' : d.keeperUser === uid ? 'keeper' : 'spectator'; sent = false; charging = false; power = 0; aim = { ax: 0, ay: 0.4, curve: 0 }; ballAll = []; runInfo = null; lastKin = '0,0';
   applyScore(d); show('var', false); show('callbox', false); $('banner').classList.remove('show'); show('runbar', false); setPressure(pressureFor(d));
@@ -299,6 +394,7 @@ function onResult(d) {
 }
 let lastEnd = null;
 function onEnd(d) {
+  fpUiStop(); Gfx.fpEnd(0);
   lastEnd = d; $('shareMsg').textContent = ''; Snd.heart(false); Snd.crowd(0.35, 0.8); $('hud').classList.remove('sd', 'hot'); show('sdTag', false);
   phase = 'end'; clearLater(); hideCard(); show('var', false); show('callbox', false); show('pad', false); text('role', ''); text('hint', ''); text('conn', ''); applyScore(d); Gfx.setAim(0, 0, 0, false, 0); Gfx.camera('end');
   const win = d.winner === me, draw = d.winner == null; text('endTitle', draw ? 'DRAW' : REP ? players[d.winner].team.name.toUpperCase() + ' WIN' : win ? 'VICTORY' : 'DEFEAT'); text('endScore', `${d.table[0]} – ${d.table[1]}`);
@@ -326,6 +422,7 @@ function doDive(screenDir, hi) {
 function onKey(e, down) {
   if (e.repeat && down) { if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); return; }
   const c = e.code; if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(c)) e.preventDefault();
+  if (fpOn && down && !REP) { if (c === 'KeyG') $('fpAuto').click(); else if (c === 'KeyK') $('fpSkip').click(); }      // while the mouse is captured the buttons cannot be clicked
   if (REP) { if (down) repKey(c); return; }
   if (down) keys.add(c); else keys.delete(c);
   if (role === 'shooter') {
@@ -427,6 +524,7 @@ function repStart(d) {
   text('repWatch', `· ${d.watchers} watching`); text('role', ''); text('hint', ''); text('conn', ''); Snd.unlock(); Snd.ambience(); buildActors();
   try { initGfx(); Gfx.setActors(actorList); } catch (e) { $('menu').classList.remove('off'); fatal('Graphics could not start: ' + e.message + '. Your browser/device needs WebGL — try Chrome or Safari, and turn on hardware acceleration.'); sock.emit('spec:leave'); return; }
   Gfx.setClock(srv); Gfx.stopIntro(); Gfx.clearTurn(); Gfx.crowdCheer(false); repAngleSet(repAngle); renderBoard();
+  if (d.phase === 'intro' && d.fp && fpBegin(d)) return;                  // AUREX FIRST PERSON INTRO: the reporter watches the same show from the director camera
   if (d.phase === 'intro' && d.ceremony && d.introMs != null) {          // joined during the opening ceremony: watch the rest of it
     const cer = d.ceremony, pre = cer.preMs || 0, base = d.introMs - pre, elapsed = d.introMs - (d.introLeftMs || 0);
     if (elapsed < pre) {
@@ -448,6 +546,7 @@ function repStart(d) {
   }
 }
 function repBack() {
+  fpUiStop(); Gfx.fpEnd(0);
   if (window.AurexCeremony) AurexCeremony.stop();
   sock.emit('spec:leave'); repCode = null; clearLater(); hideCard(); Gfx.stopReplay(); Gfx.setReporterCam('auto'); Snd.heart(false);
   started = false; turn = null; phase = 'menu'; role = 'none'; players = []; ballAll = [];
@@ -478,6 +577,6 @@ function repInit() {
   document.body.classList.add('rep'); show('endBtns', false); show('bRepBack', true); repAngleSet(0);
 }
 
-bindUI(); if (REP) repInit(); connect();
+bindUI(); fpBind(); if (REP) repInit(); connect();
 window.__pen = { get state() { return { phase, role, me, st, turn, league }; } };    // handy for debugging
 })();

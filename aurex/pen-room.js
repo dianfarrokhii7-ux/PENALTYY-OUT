@@ -13,7 +13,7 @@ const P = require('./pen-physics');
 const { judge } = require('./pen-ai');
 const { C } = P;
 
-const DEFAULT_TIMING = { aimMs: 25000, introMs: 10000, openingExtraMs: 18000, finalExtraMs: 9000, whistleMs: 1600, resultMs: 3600, varExtraMs: 1200, retakeMs: 2600, reconnectMs: 60000, queueMs: 180000, tickMs: 40, streamMs: 50, lookMs: 250, cleanupMs: 90000 };
+const DEFAULT_TIMING = { aimMs: 25000, introMs: 10000, fpIntroMs: 100000, openingExtraMs: 18000, finalExtraMs: 9000, whistleMs: 1600, resultMs: 3600, varExtraMs: 1200, retakeMs: 2600, reconnectMs: 60000, queueMs: 180000, tickMs: 40, streamMs: 50, lookMs: 250, cleanupMs: 90000 };
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const num = (v, d = 0) => (Number.isFinite(+v) ? +v : d);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -21,6 +21,9 @@ const sgn = v => (v > 0 ? 1 : v < 0 ? -1 : 0);
 
 function attach(io, { store, api }, opts = {}) {
   const core = api.core, T = { ...DEFAULT_TIMING, ...(opts.timing || {}) };
+  // AUREX FIRST PERSON INTRO: the entrance ceremony lasts 90–120 s (default 100 s). 0 = the classic short intro. AUREX_FP_INTRO_SECONDS=0 turns it off, 90…120 sets the length.
+  const envFp = process.env.AUREX_FP_INTRO_SECONDS;
+  if (envFp != null && envFp !== '' && !(opts.timing && 'fpIntroMs' in opts.timing)) { const sec = Number(envFp); T.fpIntroMs = sec > 0 ? clamp(sec * 1000, 90000, 120000) : 0; }
   const RUN = T.runupMs || C.RUNUP_MS, FDELAY = T.feintDelayMs || C.FEINT_DELAY_MS, S = opts.timeScale || 1;   // S > 1 only in tests (faster than real time)
   const rng = opts.rng || Math.random, now = opts.now || Date.now;
   const REQUIRE_HOST = opts.requireHost !== false;     // announced league / semi-final / final matches are started by the OWNER (he enters the room as host)
@@ -149,9 +152,11 @@ const MAX_MEMBERS = 2;
     if (r.phase !== 'starting') return;
     r.league = r.stage === 'league';                             // only the round robin counts in the table; friendlies never do
     const first = rng() < 0.5 ? 0 : 1; r.sh = Rules.newShootout(first); r.phase = 'intro'; r.k = 0;
-    const introMs = T.introMs + (cer ? cer.preMs : 0); r.ceremony = cer ? { ...cer, introMs } : null; r.introAt = now(); r.introMs = introMs;
+    const fpOn = T.fpIntroMs > 0;                                // AUREX FIRST PERSON INTRO: one shared ceremony clock for everybody (the overlay scenes of the cup opening run inside it)
+    const introMs = fpOn ? T.fpIntroMs : T.introMs + (cer ? cer.preMs : 0); r.ceremony = cer ? { ...cer, introMs } : null; r.introAt = now(); r.introMs = introMs;
     if (r.ceremony) r.ceremony.reporters = reporterNames(r);
-    emit(r, 'match:start', { matchId: r.id, league: r.stage !== 'friendly', stage: r.stage, first, players: r.players.map(pub), introMs, room: roomView(r), ...(r.ceremony ? { ceremony: r.ceremony } : {}) });
+    r.fp = fpOn ? { v: 1, introAt: r.introAt, introMs, openers: openersOf(r) } : null;
+    emit(r, 'match:start', { matchId: r.id, league: r.stage !== 'friendly', stage: r.stage, first, players: r.players.map(pub), introMs, room: roomView(r), ...(r.ceremony ? { ceremony: r.ceremony } : {}), ...(r.fp ? { fp: r.fp, ts: now() } : {}) });
     r.t.intro = setTimeout(() => nextKick(r), introMs);
     hostToReporter(r);                                           // the owner who started the match now watches it like a reporter (گزارشگر)
   }
@@ -164,6 +169,8 @@ const MAX_MEMBERS = 2;
     const shooter = pick(att, n), keeper = pick(def, n);
     return shooter && keeper ? { shooter, keeper } : null;
   }
+  /** The two people who take the very first kick (shooter and keeper): the ceremony walks them to their places. null if somebody is offline. */
+  function openersOf(r) { const who = pickActors(r, Rules.shooterOf(r.sh)); return who ? { shooter: who.shooter.userId, keeper: who.keeper.userId } : null; }
   function nextKick(r, retakes = 0) {
     if (r.ended) return;
     clearTimeout(r.t.intro); clearTimeout(r.t.next);
@@ -324,6 +331,7 @@ const MAX_MEMBERS = 2;
     const t = r.turn, nm = id => (memberOf(r, id) || {}).username;
     const out = { code: r.code, matchId: r.id, phase: r.phase, league: r.stage !== 'friendly', stage: r.stage, players: r.players.map(pub), ...scoreView(r), cards: r.players.map(p => p.yellow), watchers: r.specs.size, ts: now() };
     if (r.phase === 'intro' && r.ceremony) { out.ceremony = { ...r.ceremony, reporters: reporterNames(r) }; out.introMs = r.introMs; out.introLeftMs = Math.max(0, r.introAt + r.introMs - now()); }
+    if (r.phase === 'intro' && r.fp) { out.fp = r.fp; out.introMs = r.introMs; out.introLeftMs = Math.max(0, r.introAt + r.introMs - now()); }
     if (t && r.phase !== 'intro') {
       out.turn = { k: t.k, shooter: t.side, keeper: t.keeper, shooterUser: t.shooterUser, keeperUser: t.keeperUser, shooterName: nm(t.shooterUser), keeperName: nm(t.keeperUser), retake: t.retakes, whistleAt: t.whistleAt, deadline: t.deadline, strikeAt: t.strikeAt, runAt: t.runAt, runMs: RUN, keeperPos: r.players[t.keeper].kp, dive: t.dive, feint: t.feint };
       if (t.launch && t.sim && t.kpAtStrike) { out.kick = { k: t.k, strikeAt: t.strikeAt, curve: t.launch.curve, speed: +t.launch.speed.toFixed(1), keeper: t.kpAtStrike, lookMs: T.lookMs }; out.ball = t.sim.samples.slice(0, t.sentIdx); }
@@ -420,7 +428,8 @@ const MAX_MEMBERS = 2;
       if (r0.sh && r0.phase !== 'lobby') {
         const t = r0.turn;
         socket.emit('sync', { you: i, uid: u.id, room: roomView(r0), phase: r0.phase, matchId: r0.id, league: r0.stage !== 'friendly', stage: r0.stage, ...(r0.sh ? scoreView(r0) : {}), cards: r0.players.map(q => q.yellow),
-          turn: t ? { k: t.k, shooter: t.side, keeper: t.keeper, shooterUser: t.shooterUser, keeperUser: t.keeperUser, retake: t.retakes, whistleAt: t.whistleAt, deadline: t.deadline, strikeAt: t.strikeAt, runAt: t.runAt, keeperPos: r0.players[t.keeper].kp, dive: t.dive, feint: t.feint } : null, ts: now() });
+          turn: t ? { k: t.k, shooter: t.side, keeper: t.keeper, shooterUser: t.shooterUser, keeperUser: t.keeperUser, retake: t.retakes, whistleAt: t.whistleAt, deadline: t.deadline, strikeAt: t.strikeAt, runAt: t.runAt, keeperPos: r0.players[t.keeper].kp, dive: t.dive, feint: t.feint } : null, ts: now(),
+          ...(r0.phase === 'intro' && r0.fp ? { fp: r0.fp, introMs: r0.introMs, introLeftMs: Math.max(0, r0.introAt + r0.introMs - now()), ...(r0.ceremony ? { ceremony: { ...r0.ceremony, reporters: reporterNames(r0) } } : {}) } : {}) });
       }
       emit(r0, 'room', { room: roomView(r0) });
       if (r0.waiting && r0.players.every(sideOn)) nextKick(r0, r0.waitRetakes || 0);

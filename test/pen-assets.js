@@ -12,5 +12,5 @@ for (const u of new Set(refs)) {
   assert(served, `page loads "${u}" but the server has no route for it`);
   const file = routed.get('/' + name) || name; assert(fs.existsSync(path.join(root, file)), `"${u}" is routed to missing file ${file}`);
 }
-['aurex-pen-3d.js', 'aurex-pen.js', 'aurex-pen.css', 'aurex-scoreboard.webp', 'aurex-pen-physics.js'].forEach(n => assert(refs.some(r => r.endsWith(n)) || n === 'aurex-pen-physics.js', n));
+['aurex-fp-intro.js', 'aurex-pen-3d.js', 'aurex-pen.js', 'aurex-pen.css', 'aurex-scoreboard.webp', 'aurex-pen-physics.js'].forEach(n => assert(refs.some(r => r.endsWith(n)) || n === 'aurex-pen-physics.js', n));
 console.log('pen-assets ok:', [...new Set(refs)].join(', '));

@@ -2,12 +2,13 @@
  * World: goal line = plane z = 0, goal opens to +z, penalty mark at z = 11, y up (same numbers as aurex/pen-physics.js). */
 (function () {
 'use strict';
-const P = window.AurexPenPhysics, C = P.C, PI = Math.PI;
+const P = window.AurexPenPhysics, C = P.C, PI = Math.PI, FP = window.AurexFpIntro || null;      // FP = AUREX FIRST PERSON INTRO choreography (pure, shared with the tests)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t);
 const rnd = (() => { let s = 1234567; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); })();   // fixed seed: the stadium looks the same every time
 const Gfx = {};
 let R, scene, cam, canvas, ballMesh, ballShadow, reticle, trail, trailPts = [], sun, clock0 = performance.now();
-let actors = [], ref = null, crowd = [], netBack, netBase, netHits = [], boards = [], flashes, floodSprites = [], shake = 0;
+let actors = [], ref = null, ars = [], crowd = [], netBack, netBase, netHits = [], boards = [], flashes, floodSprites = [], shake = 0;
+let lights = null, screenTex = null, screenKey = '', tunnelLight = null, fxPts = null, coinMesh = null;      // ceremony: light rig, giant screen, tunnel light, particles, referee's coin
 const S = { mode: 'menu', role: 'shooter', shooter: 0, keeper: 1, aim: { ax: 0, ay: 0.4, curve: 0, show: false, power: 0 }, keeperTarget: { x: 0, kz: 0 }, keeperPos: { x: 0, kz: 0 }, dive: null, run: null,
   ball: { x: 0, y: C.BR, z: C.SPOT_Z, vx: 0, vy: 0, vz: 0, hidden: false }, ballBuf: [], strikeAt: 0, now: () => Date.now(), pose: [{}, {}], intro: null, replay: null, camT: 0, celebrate: null, refState: 'idle', cardShow: 0, cardColor: 0xffd23f, camBlend: null, lastShot: null };
 
@@ -52,7 +53,7 @@ function skyTexture() { return canvasTex(16, 512, (g, w, h) => { const gr = g.cr
 /* ----------------------------------------------------------------------------- stadium */
 function buildStadium() {
   scene.background = skyTexture(); scene.fog = new THREE.Fog(0x0b1636, 60, 190);
-  scene.add(new THREE.HemisphereLight(0xb8ccff, 0x2a4a2c, 0.85));
+  const hemi = new THREE.HemisphereLight(0xb8ccff, 0x2a4a2c, 0.85); scene.add(hemi); lights = { hemi, spots: [], hemiI: 0.85, sunI: 0.9, spotI: 0.9 };
   sun = new THREE.DirectionalLight(0xfff3e0, 0.9); sun.position.set(-14, 34, 26); sun.target.position.set(0, 0, 8);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -16; sc.right = 16; sc.top = 20; sc.bottom = -12; sc.near = 5; sc.far = 90; sun.shadow.bias = -0.0006;
   scene.add(sun, sun.target);
@@ -66,15 +67,23 @@ function buildStadium() {
   // LED advertising boards (scrolling)
   const bt = boardTexture(); const bm = new THREE.MeshBasicMaterial({ map: bt }); boards.push(bt);
   const mkBoard = (w, x, y, z, ry) => { bt.repeat.set(Math.max(1, Math.round(w / 12)), 1); const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.9, 0.12), bm); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); return m; };
-  mkBoard(76, 0, 0.45, -6.2, 0); mkBoard(60, -37.5, 0.45, 26, PI / 2); mkBoard(60, 37.5, 0.45, 26, -PI / 2);
+  mkBoard(76, 0, 0.45, -6.2, 0); mkBoard(27.4, -37.5, 0.45, 9.7, PI / 2); mkBoard(27.4, -37.5, 0.45, 42.3, PI / 2); mkBoard(60, 37.5, 0.45, 26, -PI / 2);      // the left board is split: the players' tunnel opens between the two halves
   // stands
   const concrete = new THREE.MeshStandardMaterial({ color: 0x2b3142, roughness: 0.9 });
-  const tier = (cx, cz, w, d, steps, dx, dz) => { for (let k = 0; k < steps; k++) { const h = 1.1 * (k + 1), b = new THREE.Mesh(new THREE.BoxGeometry(dx ? 1.7 : w, h, dz ? 1.7 : d), concrete); b.position.set(cx + dx * k * 1.7, h / 2, cz + dz * k * 1.7); scene.add(b); } };
-  tier(0, -9, 80, 1.7, 11, 0, -1); tier(-40, 26, 1.7, 76, 9, -1, 0); tier(40, 26, 1.7, 76, 9, 1, 0); tier(0, 64, 80, 1.7, 8, 0, 1);
+  const GAP = [FP ? FP.TUNNEL.z - 3.15 : 22.85, FP ? FP.TUNNEL.z + 3.15 : 29.15];                                   // z range of the tunnel through the left stand
+  const tier = (cx, cz, w, d, steps, dx, dz, gap) => {
+    for (let k = 0; k < steps; k++) {
+      const h = 1.1 * (k + 1), px = cx + dx * k * 1.7, pz = cz + dz * k * 1.7;
+      if (gap && k < 3) { for (const [a, b] of [[cz - d / 2, gap[0]], [gap[1], cz + d / 2]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(1.7, h, b - a), concrete); m.position.set(px, h / 2, (a + b) / 2); scene.add(m); } continue; }
+      const b = new THREE.Mesh(new THREE.BoxGeometry(dx ? 1.7 : w, h, dz ? 1.7 : d), concrete); b.position.set(px, h / 2, pz); scene.add(b);
+    }
+  };
+  const inGap = (x, z) => x < -33 && x > -44.6 && z > GAP[0] && z < GAP[1];
+  tier(0, -9, 80, 1.7, 11, 0, -1); tier(-40, 26, 1.7, 76, 9, -1, 0, GAP); tier(40, 26, 1.7, 76, 9, 1, 0); tier(0, 64, 80, 1.7, 8, 0, 1);
   // spectators (instanced)
   const pal = [0x1e3fae, 0x2b5cff, 0xf5c84a, 0xffffff, 0xdfe6f5, 0x0f1b4c, 0xc23a3a, 0x20262f, 0x35c486], skin = [0xd9a77a, 0xf1c7a0, 0x8d5a3b, 0xc68642, 0x6b4430];
   const spots = [];
-  const rows = (cx, cz, w, d, steps, dx, dz, step) => { for (let k = 0; k < steps; k++) { const h = 1.1 * (k + 1), px = cx + dx * k * 1.7, pz = cz + dz * k * 1.7, len = dx ? d : w; for (let i = 0; i < len / step; i++) { if (rnd() < 0.08) continue; const o = -len / 2 + i * step + rnd() * 0.18; spots.push(dx ? [px, h + 0.5, cz + o] : [cx + o, h + 0.5, pz]); } } };
+  const rows = (cx, cz, w, d, steps, dx, dz, step) => { for (let k = 0; k < steps; k++) { const h = 1.1 * (k + 1), px = cx + dx * k * 1.7, pz = cz + dz * k * 1.7, len = dx ? d : w; for (let i = 0; i < len / step; i++) { if (rnd() < 0.08) continue; const o = -len / 2 + i * step + rnd() * 0.18; const sp = dx ? [px, h + 0.5, cz + o] : [cx + o, h + 0.5, pz]; if (k < 3 && inGap(sp[0], sp[2])) continue; spots.push(sp); } } };
   rows(0, -9, 80, 1.7, 11, 0, -1, 0.85); rows(-40, 26, 1.7, 76, 9, -1, 0, 0.85); rows(40, 26, 1.7, 76, 9, 1, 0, 0.85); rows(0, 64, 80, 1.7, 8, 0, 1, 0.9);
   const NG = 4, dm = new THREE.Object3D();
   for (let q = 0; q < NG; q++) {
@@ -83,8 +92,9 @@ function buildStadium() {
     pts.forEach((p, i) => { dm.position.set(p[0], p[1], p[2]); dm.rotation.set(0, 0, 0); dm.updateMatrix(); bodies.setMatrixAt(i, dm.matrix); dm.position.y += 0.55; dm.updateMatrix(); heads.setMatrixAt(i, dm.matrix); bodies.setColorAt(i, new THREE.Color(pal[Math.floor(rnd() * pal.length)])); heads.setColorAt(i, new THREE.Color(skin[Math.floor(rnd() * skin.length)])); });
     grp.add(bodies, heads); scene.add(grp); crowd.push(grp);
   }
+  buildTunnel();
   // roof rim + giant screen behind the goal
-  const screenTex = canvasTex(1024, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#04123a'); gr.addColorStop(.5, '#0b2f86'); gr.addColorStop(1, '#04123a'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.font = '700 110px "Bahnschrift","Arial Narrow",system-ui,sans-serif'; g.fillText('AUREX ELITE', w / 2, h * .42); g.fillStyle = '#f5c84a'; g.font = '600 44px "Bahnschrift","Arial Narrow",system-ui,sans-serif'; g.fillText('PENALTY CUP', w / 2, h * .78); });
+  screenTex = canvasTex(1024, 256, (g, w, h) => screenDraw(g, w, h, { kind: 'idle' }));
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(26, 6.5), new THREE.MeshBasicMaterial({ map: screenTex })); screen.position.set(0, 16.5, -27.6); scene.add(screen);
   const rim = new THREE.Mesh(new THREE.BoxGeometry(84, 0.6, 1), new THREE.MeshBasicMaterial({ color: 0x5b95ff })); rim.position.set(0, 22, -28); scene.add(rim);
   // floodlight towers (glare sprites + a spot that lights the penalty area)
@@ -93,12 +103,98 @@ function buildStadium() {
     const tw = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.7, 34, 8), new THREE.MeshStandardMaterial({ color: 0x4a5163, roughness: .8 })); tw.position.set(x, 17, z); scene.add(tw);
     const head = new THREE.Mesh(new THREE.BoxGeometry(9, 4, 1.2), new THREE.MeshBasicMaterial({ color: 0xfff6d8 })); head.position.set(x, 35, z); head.lookAt(0, 8, 14); scene.add(head);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); sp.scale.set(26, 26, 1); sp.position.set(x, 35, z); scene.add(sp); floodSprites.push(sp);
-    if (i < 2) { const s = new THREE.SpotLight(0xfff0d8, 0.9, 140, 0.55, 0.6, 1.2); s.position.set(x, 35, z); s.target.position.set(0, 0, 8); scene.add(s, s.target); }
+    if (i < 2) { const s = new THREE.SpotLight(0xfff0d8, 0.9, 140, 0.55, 0.6, 1.2); s.position.set(x, 35, z); s.target.position.set(0, 0, 8); scene.add(s, s.target); lights.spots.push(s); }
   });
   // camera flashes in the crowd
   const fg = new THREE.BufferGeometry(), N = 90, fp = new Float32Array(N * 3); for (let i = 0; i < N; i++) { const s = spots[Math.floor(rnd() * spots.length)]; fp[i * 3] = s[0]; fp[i * 3 + 1] = s[1] + 0.9; fp[i * 3 + 2] = s[2]; }
   fg.setAttribute('position', new THREE.BufferAttribute(fp, 3)); flashes = new THREE.Points(fg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.9, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
   scene.add(flashes);
+}
+
+/* ----------------------------------------------------------------------------- players' tunnel, giant screen, fire & fireworks (AUREX FIRST PERSON INTRO) */
+function buildTunnel() {
+  const T = FP ? FP.TUNNEL : { mouthX: -34.6, endX: -44.2, z: 26, hw: 2.6, h: 3.4 }, len = T.mouthX - T.endX, cx = (T.mouthX + T.endX) / 2;
+  const wall = new THREE.MeshStandardMaterial({ color: 0x1b2d63, roughness: 0.7, metalness: 0.1 }), roof = new THREE.MeshStandardMaterial({ color: 0x0f1834, roughness: 0.8 });
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(len + 2, T.hw * 2), new THREE.MeshStandardMaterial({ color: 0x0d1220, roughness: 0.5, metalness: 0.25 }));
+  floor.rotation.x = -PI / 2; floor.position.set(cx + 1, 0.012, T.z); floor.receiveShadow = true; scene.add(floor);
+  for (const sz of [-1, 1]) {
+    const w = new THREE.Mesh(new THREE.BoxGeometry(len, T.h + 0.5, 0.35), wall); w.position.set(cx, (T.h + 0.5) / 2, T.z + sz * (T.hw + 0.175)); scene.add(w);
+    const led = new THREE.Mesh(new THREE.BoxGeometry(len, 0.06, 0.03), new THREE.MeshBasicMaterial({ color: 0x4d86ff })); led.position.set(cx, 0.35, T.z + sz * (T.hw - 0.01)); scene.add(led);
+    const led2 = led.clone(); led2.position.y = 2.95; scene.add(led2);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.7, 12), new THREE.MeshStandardMaterial({ color: 0x8a93a8, metalness: 0.7, roughness: 0.35 })); post.position.set(T.mouthX + 1.4, 0.35, T.z + sz * (T.hw + 1.25)); scene.add(post);   // fire posts at the mouth
+  }
+  const ceil = new THREE.Mesh(new THREE.BoxGeometry(len, 0.3, T.hw * 2 + 0.7), roof); ceil.position.set(cx, T.h + 0.15, T.z); scene.add(ceil);
+  for (let i = 0; i < 5; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, T.hw * 2 - 0.7), new THREE.MeshBasicMaterial({ color: 0xfff3d6 })); st.position.set(T.mouthX - 1.2 - i * 1.9, T.h - 0.02, T.z); scene.add(st); }
+  for (let i = 0; i < 6; i++) { const mk = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.05), new THREE.MeshBasicMaterial({ color: 0xf5c84a })); mk.rotation.x = -PI / 2; mk.position.set(T.mouthX - 0.4 - i * 1.6, 0.02, T.z); scene.add(mk); }   // gold arrows on the floor
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.3, T.hw * 2 + 1.5), roof); canopy.position.set(T.mouthX + 0.2, T.h + 0.6, T.z); scene.add(canopy);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(T.hw * 2 + 1.2, 1.0), new THREE.MeshBasicMaterial({ map: canvasTex(512, 96, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#04123a'); gr.addColorStop(.5, '#0b2f86'); gr.addColorStop(1, '#04123a'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#f5c84a'; g.font = '700 40px "Bahnschrift","Arial Narrow",system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('★ PLAYERS’ TUNNEL ★', w / 2, h / 2 + 2);
+  }) })); sign.rotation.y = PI / 2; sign.position.set(T.mouthX + 1.015, T.h + 0.6, T.z); scene.add(sign);
+  const endWall = new THREE.Mesh(new THREE.PlaneGeometry(T.hw * 2, T.h), new THREE.MeshBasicMaterial({ map: canvasTex(512, 256, (g, w, h) => {
+    const gr = g.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w * .6); gr.addColorStop(0, '#16358f'); gr.addColorStop(1, '#050c26'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#f5c84a'; g.lineWidth = 5; g.beginPath(); g.arc(w / 2, h / 2 - 14, 56, 0, 7); g.stroke();
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 62px "Bahnschrift","Arial Narrow",system-ui,sans-serif'; g.fillText('AUREX', w / 2, h / 2 - 14); g.fillStyle = '#f5c84a'; g.font = '600 30px "Bahnschrift","Arial Narrow",system-ui,sans-serif'; g.fillText('ELITE · PENALTY CUP', w / 2, h / 2 + 62);
+  }) })); endWall.rotation.y = PI / 2; endWall.position.set(T.endX + 0.03, T.h / 2, T.z); scene.add(endWall);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(190,215,255,1)'), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.3 })); glow.scale.set(9, 9, 1); glow.position.set(T.mouthX + 0.6, 1.9, T.z); scene.add(glow);
+  tunnelLight = new THREE.PointLight(0xdfe8ff, 0, 20, 1.4); tunnelLight.position.set(cx + 1.5, T.h - 0.6, T.z); scene.add(tunnelLight);   // always in the scene (intensity 0 outside the ceremony): the light count never changes, so no shader recompiles
+}
+const SCR_FONT = '"Bahnschrift","Arial Narrow",system-ui,sans-serif';
+/** The giant screen behind the goal. spec = { kind, team?, big? } – drawn only when it changes. */
+function screenDraw(g, w, h, sp) {
+  const bg = g.createLinearGradient(0, 0, w, h); bg.addColorStop(0, '#04123a'); bg.addColorStop(.5, '#0b2f86'); bg.addColorStop(1, '#04123a'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const T = (txt, x, y, size, col, wt, maxW) => { g.fillStyle = col; g.font = `${wt || 700} ${size}px ${SCR_FONT}`; if (maxW) { const m = g.measureText(txt).width; if (m > maxW) g.font = `${wt || 700} ${Math.floor(size * maxW / m)}px ${SCR_FONT}`; } g.fillText(txt, x, y); };
+  const crest = (img, x, y, r) => { g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.clip(); g.fillStyle = '#0a1638'; g.fillRect(x - r, y - r, r * 2, r * 2); if (img && img.complete && img.naturalWidth) g.drawImage(img, x - r, y - r, r * 2, r * 2); g.restore(); g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); };
+  const kind = sp.kind;
+  if (kind === 'team') {
+    const tm = sp.team || {}, c = tm.colors && tm.colors.length >= 2 ? tm.colors : ['#1d4ed8', '#f5c84a'], gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, c[0]); gr.addColorStop(.6, '#06122c'); gr.addColorStop(1, '#04123a'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    crest(tm.crest, 150, 128, 96); T(sp.tag || '', 640, 36, 30, '#f5c84a', 700); T(String(tm.name || '').toUpperCase(), 640, 112, 84, '#fff', 800, 760); T((tm.members || []).join('  ·  '), 640, 188, 38, '#cfe0ff', 600, 760);
+  } else if (kind === 'vs') {
+    crest(sp.a && sp.a.crest, 230, 128, 96); crest(sp.b && sp.b.crest, 794, 128, 96); T('VS', w / 2, 120, 120, '#f5c84a', 800);
+    T(String((sp.a && sp.a.name) || '').toUpperCase(), 230, 238, 28, '#fff', 700, 300); T(String((sp.b && sp.b.name) || '').toUpperCase(), 794, 238, 28, '#fff', 700, 300);
+  } else if (kind === 'ready') { T('PLAYERS READY', w / 2, 112, 104, '#fff', 800); T('WALK-OUT IN A MOMENT', w / 2, 192, 40, '#f5c84a', 600);
+  } else if (kind === 'welcome') { T('WELCOME', w / 2, 100, 112, '#fff', 800); T('AUREX PENALTY CUP', w / 2, 188, 52, '#f5c84a', 700);
+  } else if (kind === 'officials') { T('MATCH OFFICIALS', w / 2, 90, 92, '#fff', 800); T('AI REFEREE + VAR', w / 2, 178, 56, '#f5c84a', 700); T('IFAB LAW 14', w / 2, 226, 28, '#9fb4e6', 600);
+  } else if (kind === 'penalty') { T('PENALTY SHOOTOUT', w / 2, 100, 100, '#fff', 800); T('FIVE KICKS EACH · THEN SUDDEN DEATH', w / 2, 188, 40, '#f5c84a', 700);
+  } else if (kind === 'logo') { T('AUREX ELITE', w / 2, sp.big ? 98 : 108, sp.big ? 138 : 110, '#fff', 700); T(sp.big ? 'OFFICIAL MATCH · PENALTY CUP' : 'PENALTY CUP', w / 2, sp.big ? 204 : 200, sp.big ? 46 : 44, '#f5c84a', 600);
+  } else { T('AUREX ELITE', w / 2, h * .42, 110, '#fff', 700); T('PENALTY CUP', w / 2, h * .78, 44, '#f5c84a', 600); }    // 'idle' = the normal look of the screen during the matches
+}
+
+/* particles: stadium fireworks and the flame jets at the tunnel mouth (one Points object, only moves while something is alive) */
+const FXN = 1500; const fx = { cur: 0, alive: 0, p: new Float32Array(FXN * 3), c: new Float32Array(FXN * 3), b: new Float32Array(FXN * 3), v: new Float32Array(FXN * 3), life: new Float32Array(FXN), dec: new Float32Array(FXN), g: new Float32Array(FXN) };
+function buildFx() {
+  fx.p.fill(0); for (let i = 0; i < FXN; i++) fx.p[i * 3 + 1] = -200;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(fx.p, 3)); g.setAttribute('color', new THREE.BufferAttribute(fx.c, 3));
+  fxPts = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.7, map: glowTexture('rgba(255,255,255,1)'), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); fxPts.frustumCulled = false; fxPts.visible = false; scene.add(fxPts);
+  coinMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.004, 16), new THREE.MeshStandardMaterial({ color: 0xf5c84a, metalness: 0.9, roughness: 0.25, emissive: 0x7a5a08, emissiveIntensity: 0.6 })); coinMesh.visible = false; scene.add(coinMesh);
+}
+function fxSpawn(x, y, z, vx, vy, vz, rgb, life, grav) {
+  const i = fx.cur; fx.cur = (fx.cur + 1) % FXN; const k = i * 3;
+  fx.p[k] = x; fx.p[k + 1] = y; fx.p[k + 2] = z; fx.v[k] = vx; fx.v[k + 1] = vy; fx.v[k + 2] = vz; fx.b[k] = rgb[0]; fx.b[k + 1] = rgb[1]; fx.b[k + 2] = rgb[2];
+  fx.life[i] = 1; fx.dec[i] = 1 / life; fx.g[i] = grav; fx.alive++;
+}
+const hexRgb = h => { const n = typeof h === 'string' ? parseInt(h.replace('#', ''), 16) : h; return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
+function fxBurst(team, colors) {
+  const pal = (team >= 0 && colors && colors[team] ? colors[team].map(hexRgb).concat([[1, 1, 1]]) : [[1, 0.8, 0.29], [1, 1, 1], [0.35, 0.58, 1], [1, 0.4, 0.45]]);
+  for (let b = 0; b < 3; b++) {
+    const cx = (rnd() - 0.5) * 70, cy = 26 + rnd() * 14, cz = 4 + rnd() * 40, col = pal[Math.floor(rnd() * pal.length)];
+    for (let i = 0; i < 90; i++) { const a = rnd() * PI * 2, e = Math.acos(rnd() * 2 - 1), sp = 7 + rnd() * 9; fxSpawn(cx, cy, cz, Math.sin(e) * Math.cos(a) * sp, Math.cos(e) * sp * 0.9, Math.sin(e) * Math.sin(a) * sp, col, 1.5 + rnd() * 1.2, 5); }
+  }
+}
+function fxFlames(level, dt) {
+  const T = FP ? FP.TUNNEL : { mouthX: -34.6, z: 26, hw: 2.6 };
+  for (const sz of [-1, 1]) for (let i = 0; i < Math.round(26 * level * dt * 60 / 60 * 3); i++) fxSpawn(T.mouthX + 1.4 + (rnd() - .5) * 0.25, 0.75, T.z + sz * (T.hw + 1.25) + (rnd() - .5) * 0.25, (rnd() - .5) * 0.7, 5.5 + rnd() * 3.5, (rnd() - .5) * 0.7, [1, 0.45 + rnd() * 0.3, 0.1], 0.5 + rnd() * 0.5, -1.5);
+}
+function fxUpdate(dt) {
+  if (!fx.alive) { fxPts.visible = false; return; } fxPts.visible = true; let alive = 0;
+  for (let i = 0; i < FXN; i++) {
+    if (fx.life[i] <= 0) continue; const k = i * 3; fx.life[i] -= fx.dec[i] * dt;
+    if (fx.life[i] <= 0) { fx.p[k + 1] = -200; fx.c[k] = fx.c[k + 1] = fx.c[k + 2] = 0; continue; }
+    fx.v[k + 1] -= fx.g[i] * dt; const drag = Math.exp(-0.7 * dt); fx.v[k] *= drag; fx.v[k + 2] *= drag; fx.p[k] += fx.v[k] * dt; fx.p[k + 1] += fx.v[k + 1] * dt; fx.p[k + 2] += fx.v[k + 2] * dt;
+    const l = fx.life[i]; fx.c[k] = fx.b[k] * l; fx.c[k + 1] = fx.b[k + 1] * l; fx.c[k + 2] = fx.b[k + 2] * l; alive++;
+  }
+  fx.alive = alive; fxPts.geometry.attributes.position.needsUpdate = true; fxPts.geometry.attributes.color.needsUpdate = true;
 }
 
 /* ----------------------------------------------------------------------------- goal */
@@ -176,8 +272,8 @@ function makePerson(o) {
   const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.165, 0.6, 24), shirtMat); torso.scale.z = 0.62; torso.position.y = 0.32; torso.castShadow = true; chest.add(torso);
   const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.16, 0.2, 20), std(o.kit.shorts, 0.8)); pelvis.scale.z = 0.66; pelvis.position.y = -0.04; hips.add(pelvis);
   const back = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshBasicMaterial({ map: backTexture(o.name, o.num, o.numColor || '#ffffff'), transparent: true, depthWrite: false })); back.position.set(0, 0.33, -0.127); back.rotation.y = PI; chest.add(back);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.1, 10), std(skin)); neck.position.y = 0.66; chest.add(neck);
-  const head = new THREE.Group(); head.position.y = 0.8; chest.add(head);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.1, 10), std(skin)); neck.position.y = 0.66; neck.userData.isHead = true; chest.add(neck);
+  const head = new THREE.Group(); head.position.y = 0.8; chest.add(head); head.userData.isHead = true;
   const skull = new THREE.Mesh(new THREE.SphereGeometry(0.115, 20, 16), std(skin, 0.6)); skull.scale.set(0.92, 1.08, 1); skull.castShadow = true; head.add(skull);
   const hairM = new THREE.Mesh(new THREE.SphereGeometry(0.122, 20, 12, 0, PI * 2, 0, PI * 0.55), std(hair, 0.9)); hairM.scale.set(0.95, 1.08, 1.03); hairM.position.set(0, 0.012, -0.008); head.add(hairM);
   for (const sx of [-1, 1]) {
@@ -197,6 +293,7 @@ function makePerson(o) {
     const hand = new THREE.Mesh(new THREE.SphereGeometry(o.keeper ? 0.07 : 0.04, 10, 8), o.keeper ? std(o.glove, 0.6) : std(skin)); hand.position.y = -0.3; if (o.keeper) hand.scale.set(1, 1.15, 0.8); el.add(hand);
     return { up, el };
   }
+  head.traverse(m => { m.userData.isHead = true; });
   const aL = arm(-1), aR = arm(1);
   // legs
   const sockMat = std(o.keeper ? o.keeperShirt : o.kit.socks, 0.85), bootMat = new THREE.MeshStandardMaterial({ color: o.boot || 0x15171d, roughness: 0.4, metalness: 0.2 });
@@ -275,6 +372,7 @@ Gfx.setActors = function (list) {
   ref = makePerson({ name: 'REF', num: 0, kit: { shirt: 'plain', c: ['#141414', '#f5d000'], shorts: 0x141414, socks: 0x141414 }, numColor: '#f5d000', boot: 0x222222 });
   const card = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.14, 0.006), new THREE.MeshBasicMaterial({ color: 0xffd23f })); card.visible = false; card.position.set(0, -0.36, 0.03); ref.userData.aR.el.add(card); ref.userData.card = card;
   ref.position.set(8.5, 0, 6.5); ref.rotation.y = -PI * 0.62; scene.add(ref);
+  ars.forEach(a => scene.remove(a)); ars = [0, 1].map(k => { const a = makePerson({ name: 'AR' + k, num: 0, kit: { shirt: 'plain', c: ['#e8590c', '#ffffff'], shorts: 0x141414, socks: 0x141414 }, numColor: '#ffffff', boot: 0x222222 }); a.visible = false; scene.add(a); return a; });
 };
 
 /* ----------------------------------------------------------------------------- cameras */
@@ -311,7 +409,7 @@ Gfx.init = function (cv, opts) {
   Gfx.aniso = Math.min(8, R.capabilities.getMaxAnisotropy ? R.capabilities.getMaxAnisotropy() : 4);
   Gfx.Q = window.POF && POF.Quality ? POF.Quality(R, Math.min(devicePixelRatio || 1, 2), 1) : null; if (!Gfx.Q) R.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(52, 1, 0.1, 400); Gfx.cam = cam;
-  buildStadium(); buildGoal();
+  buildStadium(); buildGoal(); buildFx();
   ballMesh = window.POF && POF.classicBall ? POF.classicBall(THREE, C.BR) : new THREE.Mesh(new THREE.SphereGeometry(C.BR, 24, 16), new THREE.MeshStandardMaterial({ color: 0xffffff })); ballMesh.castShadow = true; ballMesh.position.set(0, C.BR, C.SPOT_Z); scene.add(ballMesh);
   ballShadow = new THREE.Mesh(new THREE.CircleGeometry(0.16, 16), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.4, depthWrite: false })); ballShadow.rotation.x = -PI / 2; ballShadow.position.y = 0.01; scene.add(ballShadow);
   const rg = new THREE.RingGeometry(0.2, 0.26, 40); reticle = new THREE.Group();
@@ -346,7 +444,7 @@ Gfx.crowdCheer = (on) => { S.cheer = on ? S.now() + 2500 : 0; };
 Gfx.shake = a => { shake = Math.max(shake, a); };
 /** preMs > 0 = opening ceremony: before the normal walk-out the camera circles the empty stadium around a spinning golden trophy. */
 Gfx.startIntro = (t0, durMs, preMs) => { S.intro = { t0, dur: durMs, pre: (preMs || 0) / 1000 }; S.mode = 'intro'; if (preMs > 0) trophyShow(true); };
-Gfx.stopIntro = () => { S.intro = null; trophyShow(false); if (ref) ref.visible = true; if (ballMesh) ballMesh.visible = true; if (ballShadow) ballShadow.visible = true; };
+Gfx.stopIntro = () => { if (fpS) Gfx.fpEnd(fpS.local >= 0 ? 1300 : 900); S.intro = null; trophyShow(false); if (ref) ref.visible = true; if (ballMesh) ballMesh.visible = true; if (ballShadow) ballShadow.visible = true; };
 Gfx.skipPre = () => { const it = S.intro; if (!it || !it.pre) return; const rem = it.t0 + it.pre * 1000 - S.now(); if (rem > 0) it.t0 -= rem; };
 let trophy = null;
 function makeTrophy() {
@@ -459,15 +557,120 @@ function introUpdate(nowT) {
   camPos.set(cp[0], cp[1], cp[2]); camLook.set(cl[0], cl[1], cl[2]); cam.fov = fov * (Gfx.baseFov ? Gfx.baseFov / 52 : 1); cam.updateProjectionMatrix(); cam.position.copy(camPos); cam.lookAt(camLook);
   return true;
 }
+/* ----------------------------------------------------------------------------- AUREX FIRST PERSON INTRO (engine)
+ * Everything is a function of the SERVER clock (S.now) → same show for everybody, late joiners and reconnects land on the right second.
+ * The local player's camera sits at the eyes of his own body; only his head angle is his (FP.lookStep). Bodies are scripted. */
+let fpS = null;
+function gait(dist, amp) {
+  const ph = dist / FP.STRIDE * PI, s = Math.sin(ph), c = Math.cos(ph);
+  return { hipY: 0.972 + Math.abs(c) * 0.026 * amp, tx: 0.03 + 0.06 * amp, ty: s * 0.07 * amp, lLx: s * 0.6 * amp, lRx: -s * 0.6 * amp, kLx: (0.1 + Math.max(0, s) * 0.85) * amp, kRx: (0.1 + Math.max(0, -s) * 0.85) * amp,
+    aLx: -s * 0.55 * amp, aRx: s * 0.55 * amp, aLz: 0.09, aRz: 0.09, eL: 0.35 + 0.55 * amp, eR: 0.35 + 0.55 * amp };
+}
+function cerPose(st, t, holding) {
+  const amp = clamp(st.speed / 2.4, 0.3, 1.25);
+  switch (st.pose) {
+    case 'walk': { const p = gait(st.dist, amp); if (holding) { p.aLx = -1.0; p.aRx = -1.0; p.aLz = 0.28; p.aRz = 0.28; p.eL = 1.25; p.eR = 1.25; } return p; }
+    case 'idle': return { hipY: 0.98 + Math.sin(t * 1.8) * 0.004, tx: 0.03, aLz: 0.1, aRz: 0.1, aLx: Math.sin(t * 1.3) * 0.02, aRx: -Math.sin(t * 1.3) * 0.02 };
+    case 'attention': return { hipY: 0.985 + Math.sin(t * 1.7) * 0.003, tx: -0.02, aLz: 0.09, aRz: 0.09, eL: 0.15, eR: 0.15 };
+    case 'wave': return { hipY: 0.985, tx: -0.03, aLz: 0.09, aRz: 2.35 + Math.sin(t * 7) * 0.22, eR: 0.35 + (Math.sin(t * 7) + 1) * 0.18, eL: 0.15 };
+    case 'ready': return poses.ready(t);
+    case 'stand': return poses.stand(t);
+    case 'hold': return { hipY: 0.98, aLx: -1.05, aRx: -1.05, aLz: 0.28, aRz: 0.28, eL: 1.25, eR: 1.25, tx: 0.02 };
+    case 'place': return { hipY: 0.86, tx: 0.95, aLx: -1.5, aRx: -1.5, aLz: 0.3, aRz: 0.3, eL: 0.3, eR: 0.3, lLx: -0.35, lRx: 0.35, kLx: 0.5, kRx: 0.2 };
+    case 'whistle': return { ...poses.whistle(), hipY: 0.98 };
+    case 'toss': return { hipY: 0.98, aRx: -1.9, aRz: 0.25, eR: 0.5, hx: -0.2, aLx: -0.6, eL: 1.2, aLz: 0.2 };
+    default: return poses.idle(t);
+  }
+}
+/** o = { t0, dur, localUser, openers, teams:[{name,colors,crest(Image),members}], onEvent(e, catchup) } – t0 is a SERVER time. */
+Gfx.fpStart = function (o) {
+  if (!FP || !actors.length) return false; Gfx.fpEnd(0);
+  const info = actors.map(a => a.userData.info), L = FP.layout(info.map(a => ({ side: a.side, userId: a.userId })), o.openers);
+  const local = o.localUser == null ? -1 : info.findIndex(a => a.userId === o.localUser);
+  fpS = { ...o, L, local, shift: 0, ts: 0, ev: 0, look: FP.lookNew(), inDx: 0, inDy: 0, auto: true, gz: info.map(() => ({ yaw: 0, pitch: 0 })), crowd: 0.25, first: true, lastDist: info.map(() => 0), steps: [], flame: 0 };
+  if (local >= 0) actors[local].traverse(m => { if (m.userData && m.userData.isHead) m.visible = false; });
+  ars.forEach(a => { a.visible = true; }); S.fp = fpS; S.intro = null; cam.near = local >= 0 ? 0.04 : 0.1; cam.updateProjectionMatrix();
+  const ts0 = FP.tsOf(S.now() - o.t0, o.dur);                                                // catch-up for late joiners: states, not one-shot effects
+  let lastCrowd = null; FP.EVENTS.forEach((e, i) => { if (e.t <= ts0) { fpS.ev = i + 1; if (e.ev === 'crowd') lastCrowd = e; else if (e.ev === 'ambience') o.onEvent && o.onEvent(e, true); } });
+  if (lastCrowd && o.onEvent) o.onEvent(lastCrowd, true);
+  return true;
+};
+Gfx.fpActive = () => !!fpS;
+Gfx.fpState = () => fpS && { ts: fpS.ts, local: fpS.local >= 0, locked: fpS.ts >= 98, auto: fpS.auto, phase: FP.phaseAt(fpS.ts).id, step: fpS.steps, pos: fpS.me ? { x: fpS.me.st.x, z: fpS.me.st.z } : { x: -20, z: 25 } };
+Gfx.fpInput = (dx, dy) => { if (fpS) { fpS.inDx += dx; fpS.inDy += dy; } };
+Gfx.fpAuto = on => { if (fpS) fpS.auto = !!on; };
+Gfx.fpSkip = () => { if (!fpS) return; const want = 88.5 / FP.REF * fpS.dur, cur = S.now() - fpS.t0 + fpS.shift; if (cur < want) fpS.shift += want - cur; fpS.ev = FP.EVENTS.findIndex(e => e.t > 88.5); if (fpS.ev < 0) fpS.ev = FP.EVENTS.length; };
+Gfx.fpEnd = function (blendMs) {
+  if (!fpS) return; const f = fpS; fpS = null; S.fp = null;
+  if (f.local >= 0 && actors[f.local]) actors[f.local].traverse(m => { if (m.userData && m.userData.isHead) m.visible = true; });
+  ars.forEach(a => { a.visible = false; }); coinMesh.visible = false; cam.near = 0.1;
+  if (lights) { lights.hemi.intensity = lights.hemiI; sun.intensity = lights.sunI; lights.spots.forEach(s => { s.intensity = lights.spotI; }); }
+  floodSprites.forEach(sp => { sp.material.opacity = 1; }); tunnelLight.intensity = 0; flashes.material.opacity = 0.25;
+  screenKey = ''; screenDraw(screenTex.image.getContext('2d'), 1024, 256, { kind: 'idle' }); screenTex.needsUpdate = true;
+  if (blendMs > 0) S.camBlend = { t0: performance.now(), dur: blendMs, pos: cam.position.clone(), quat: cam.quaternion.clone(), fov: cam.fov };
+  cam.updateProjectionMatrix();
+};
+function fpScreen(f, ts) {
+  const sp = FP.screenAt(ts), tm = f.teams || [], img = i => tm[i] && tm[i].crest, rdy = i => (img(i) && img(i).complete ? 1 : 0);
+  const key = sp.kind + (sp.side != null ? sp.side : '') + (sp.big ? 'B' : '') + rdy(0) + rdy(1); if (key === screenKey) return; screenKey = key;
+  const spec = sp.kind === 'team' ? { kind: 'team', team: tm[sp.side], tag: sp.side ? 'TEAM B' : 'TEAM A' } : sp.kind === 'vs' ? { kind: 'vs', a: tm[0], b: tm[1] } : sp;
+  screenDraw(screenTex.image.getContext('2d'), 1024, 256, spec); screenTex.needsUpdate = true;
+}
+function fpUpdate(nowT, dt) {
+  const f = fpS, L = f.L, ts = FP.tsOf(nowT - f.t0 + f.shift, f.dur), tSec = nowT / 1000; f.ts = ts;
+  while (f.ev < FP.EVENTS.length && FP.EVENTS[f.ev].t <= ts) {                                 // one-shot events (sound, fireworks, roar)
+    const e = FP.EVENTS[f.ev++]; if (e.ev === 'burst') fxBurst(e.team, f.teams && f.teams.map(t => t && t.colors)); if (e.ev === 'roar') S.cheer = nowT + (e.big ? 3500 : 2200); if (f.onEvent) f.onEvent(e, false);
+  }
+  // bodies
+  const eye = [0, 1.7, 0]; f.steps.length = 0;
+  actors.forEach((a, i) => {
+    const st = FP.humanAt(L, i, ts), body = st.kit === 'gk' ? a.userData.gk : a.userData.out; a.visible = true; a.userData.out.visible = st.kit !== 'gk'; a.userData.gk.visible = st.kit === 'gk';
+    a.position.set(st.x, 0, st.z); a.rotation.y = st.yaw;
+    const g = f.gz[i]; eye[0] = st.x; eye[2] = st.z; const want = FP.lookAngles(eye, st.yaw, FP.gazeTarget(L, i, ts)), k = f.first ? 1 : 1 - Math.exp(-3 * dt);
+    g.yaw += (want.yaw - g.yaw) * k; g.pitch += (want.pitch - g.pitch) * k;
+    const p = cerPose(st, tSec + i, false); setPose(body, { ...p, hy: clamp(g.yaw, -1.1, 1.1), hx: -clamp(g.pitch, -0.7, 0.8) + (p.hx || 0) });
+    const n = FP.stepsBetween(f.lastDist[i], st.dist); f.lastDist[i] = st.dist; if (n > 0 && !f.first) f.steps.push({ i, n, x: st.x, z: st.z, local: i === f.local });
+    if (i === f.local) f.me = { st, p, g: want };
+  });
+  const rs = FP.refAt(L, ts), hold = ts > 33 && ts < 71.4; ref.visible = true; ref.position.set(rs.x, 0, rs.z); ref.rotation.y = rs.yaw; setPose(ref, cerPose(rs, tSec, hold && rs.pose === 'walk'));
+  ars.forEach((a, k) => { const s = FP.arAt(L, k, ts); a.position.set(s.x, 0, s.z); a.rotation.y = s.yaw; setPose(a, cerPose(s, tSec + k, false)); });
+  { const n = FP.stepsBetween(f.lastRef || 0, rs.dist); f.lastRef = rs.dist; if (n > 0 && !f.first) f.steps.push({ i: -1, n, x: rs.x, z: rs.z, local: false }); }
+  const bl = FP.ballAt(L, ts);
+  if (bl.held) ballMesh.position.set(rs.x + Math.sin(rs.yaw) * 0.34, 1.02, rs.z + Math.cos(rs.yaw) * 0.34); else ballMesh.position.set(bl.x, bl.y, bl.z);
+  ballMesh.visible = true; ballShadow.visible = !bl.held; ballShadow.position.set(ballMesh.position.x, 0.012, ballMesh.position.z); ballShadow.scale.setScalar(1); ballShadow.material.opacity = 0.4;
+  S.ball.x = bl.held ? 0 : bl.x; S.ball.y = C.BR; S.ball.z = bl.held ? C.SPOT_Z : bl.z;
+  const cu = (ts - 75.4) / 1.8; if (cu > 0 && cu < 1) { coinMesh.visible = true; coinMesh.position.set(rs.x + Math.sin(rs.yaw) * 0.45, 1.45 + Math.sin(cu * PI) * 2.3, rs.z + Math.cos(rs.yaw) * 0.45); coinMesh.rotation.set(cu * 38, 0, 0.3); } else coinMesh.visible = false;
+  ballMesh.rotation.y += 0;  // (ball keeps its last rotation)
+  // light, screen, crowd, fire
+  const sl = FP.stadiumLight(ts); lights.hemi.intensity = lights.hemiI * sl; sun.intensity = lights.sunI * sl; const fl = [0, 1, 2, 3].map(i => FP.floodLevel(i, ts));
+  lights.spots.forEach((s, i) => { s.intensity = lights.spotI * fl[i]; }); floodSprites.forEach((sp, i) => { sp.material.opacity = fl[i]; });
+  tunnelLight.intensity = ts < 44 ? 0.9 : ts < 54 ? 0.9 * (1 - (ts - 44) / 10) : 0;
+  fpScreen(f, ts); f.crowd += (FP.crowdLevel(ts) - f.crowd) * (1 - Math.exp(-2 * dt)); flashes.material.opacity = (0.2 + 0.7 * f.crowd) * (Math.sin(nowT / 60) > 0.6 ? 1 : 0.2);
+  const fl2 = FP.flameLevel(ts); if (fl2 > 0) fxFlames(fl2, dt); fxUpdate(dt);
+  // camera
+  if (f.local >= 0 && f.me) {
+    const m = f.me, st = m.st, h = m.g, input = (f.inDx || f.inDy) ? { dx: f.inDx, dy: f.inDy } : null; f.inDx = f.inDy = 0;
+    FP.lookStep(f.look, dt, input, h, ts >= 98, f.auto);
+    const bob = ((m.p.hipY || 0.98) - 0.98) * 0.8, ph = st.dist / FP.STRIDE * PI, amp = clamp(st.speed / 2.4, 0, 1.2);
+    cam.position.set(st.x + Math.sin(st.yaw) * 0.1, FP.EYE_H + bob + Math.sin(tSec * 1.6) * 0.003, st.z + Math.cos(st.yaw) * 0.1);
+    cam.rotation.set(f.look.pitch + Math.cos(ph * 2) * 0.004 * amp, st.yaw + f.look.yaw + PI, Math.sin(ph) * 0.006 * amp, 'YXZ');
+    const fov = cam.aspect < 1 ? 82 : 68; if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    camPos.copy(cam.position);
+  } else {
+    const d = FP.directorCam(L, ts), k = f.first ? 1 : 0.1; camPos.lerp(tmpV.set(d.pos[0], d.pos[1], d.pos[2]), k); camLook.lerp(tmpV.set(d.look[0], d.look[1], d.look[2]), k);
+    const fv = d.fov * (Gfx.baseFov ? Gfx.baseFov / 52 : 1); cam.fov += (fv - cam.fov) * (f.first ? 1 : 0.08); cam.updateProjectionMatrix(); cam.position.copy(camPos); cam.lookAt(camLook);
+  }
+  f.first = false; return true;
+}
 let lastT = performance.now(), spin = new THREE.Vector3();
 Gfx.render = function () {
   if (!R) return; const nowP = performance.now(), dt = Math.min(0.05, (nowP - lastT) / 1000); lastT = nowP; const nowT = S.now();
   if (Gfx.Q) Gfx.Q.tick(nowP);
   boards.forEach(b => { b.offset.x = (nowP / 9000) % 1; });
-  crowd.forEach((g, i) => { const c = S.cheer && nowT < S.cheer; g.position.y = Math.max(0, Math.sin(nowP / 1000 * (c ? 9 : 2.1) + i * 1.7)) * (c ? 0.4 : 0.05); });
-  flashes.material.opacity = (S.cheer && nowT < S.cheer ? 0.9 : 0.25) * (Math.sin(nowP / 60) > 0.6 ? 1 : 0.2);
+  crowd.forEach((g, i) => { const c = S.cheer && nowT < S.cheer; const lv = fpS ? fpS.crowd : (c ? 1 : 0); g.position.y = Math.max(0, Math.sin(nowP / 1000 * (lv > 0.6 ? 9 : 2.1) + i * 1.7)) * (0.05 + 0.35 * lv); });
+  if (!fpS) flashes.material.opacity = (S.cheer && nowT < S.cheer ? 0.9 : 0.25) * (Math.sin(nowP / 60) > 0.6 ? 1 : 0.2);
   updateNet(nowP);
-  const intro = introUpdate(nowT);
+  const intro = fpS ? fpUpdate(nowT, dt) : introUpdate(nowT);
   if (!intro) {
     placeActors(nowT, nowT);
     // ball
@@ -492,6 +695,10 @@ Gfx.render = function () {
     const tg = camTarget(mode, nowP / 1000); camPos.lerp(tmpV.set(tg[0][0], tg[0][1], tg[0][2]), S.camSnap ? 1 : 0.075); const wanted = tmpV.set(tg[1][0], tg[1][1], tg[1][2]); camLook.lerp(wanted, S.camSnap ? 1 : 0.12); S.camSnap = false;
     const fov = tg[2] * (Gfx.baseFov ? Gfx.baseFov / 52 : 1); if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * 0.08; cam.updateProjectionMatrix(); }
     cam.position.copy(camPos); if (shake > 0.001) { cam.position.x += (Math.random() - .5) * shake; cam.position.y += (Math.random() - .5) * shake; shake *= 0.9; } cam.lookAt(camLook);
+    if (S.camBlend) {                                    // smooth cinematic hand-over from the ceremony camera to the match camera (the match camera itself is untouched; k = 1 is exactly it)
+      const b = S.camBlend, k = clamp((nowP - b.t0) / b.dur, 0, 1), e = ease(k); if (k >= 1) S.camBlend = null;
+      else { const np = cam.position.clone(), nq = cam.quaternion.clone(), nf = cam.fov; cam.position.lerpVectors(b.pos, np, e); cam.quaternion.copy(b.quat).slerp(nq, e); cam.fov = lerp(b.fov, nf, e); cam.updateProjectionMatrix(); S.camKeepFov = nf; }
+    }
   }
   R.render(scene, cam);
 };

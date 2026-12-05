@@ -67,6 +67,15 @@
   <button id="cerSkip" type="button">SKIP ▶</button>
 </div>
 
+<div id="fp" class="hide">
+  <div class="fpbar t"></div><div class="fpbar b"></div>
+  <div id="fpCap"><small id="fpCapFa"></small><b id="fpCapA"></b><span id="fpCapB"></span></div>
+  <div id="fpProg"><i></i></div>
+  <div id="fpHint"></div>
+  <div id="fpTools"><button id="fpAuto" type="button" tabindex="-1">AUTO-LOOK: ON</button><button id="fpSkip" type="button" tabindex="-1">SKIP ▶</button></div>
+  <div id="fpStick"><i id="fpKnob"></i></div>
+</div>
+
 <div id="menu">
   <section id="scrBoot" class="screen"><img class="logo" src="aurex-logo.png" alt=""><h1>AUREX <span>ELITE</span></h1><p class="sub" id="bootMsg">Connecting…</p><a class="btn alt" id="bootLink" href="/aurex#/" hidden>Open AUREX</a></section>
   <section id="scrHome" class="screen hide">
@@ -110,6 +119,7 @@
 <script src="/socket.io/socket.io.js"></script>
 <script src="shared.js"></script>
 <script src="aurex-pen-physics.js"></script>
+<script src="aurex-fp-intro.js"></script>
 <script src="aurex-pen-3d.js"></script>
 <script src="aurex-share.js"></script>
 <script src="aurex-ceremony.js"></script>

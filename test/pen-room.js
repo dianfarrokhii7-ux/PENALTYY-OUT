@@ -37,7 +37,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const store = mem.create(), env = { NODE_ENV: 'test', TRUST_PROXY: '0' }, api = createApi({ store, env }), core = api.core;
   const nsp = new FakeNsp(), io = { of: () => nsp };
-  const T = { aimMs: 900, introMs: 30, openingExtraMs: 40, finalExtraMs: 30, whistleMs: 20, resultMs: 40, varExtraMs: 20, retakeMs: 40, reconnectMs: 350, tickMs: 10, streamMs: 10, runupMs: 60, feintDelayMs: 40, cleanupMs: 50 };
+  const T = { aimMs: 900, introMs: 30, fpIntroMs: 0, openingExtraMs: 40, finalExtraMs: 30, whistleMs: 20, resultMs: 40, varExtraMs: 20, retakeMs: 40, reconnectMs: 350, tickMs: 10, streamMs: 10, runupMs: 60, feintDelayMs: 40, cleanupMs: 50 };
   let seed = 7; const rng = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
   attach(io, { store, api }, { timing: T, timeScale: 8, rng });
 

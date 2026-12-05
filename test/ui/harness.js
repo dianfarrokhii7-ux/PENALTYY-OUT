@@ -6,7 +6,7 @@ const ROOT = path.join(__dirname, '..', '..'), OUT = process.argv[2] || '/tmp/sh
 fs.mkdirSync(OUT, { recursive: true });
 const FAKE_IO = `window.__emitted=[];window.io=function(){const h={};const s={on(ev,f){(h[ev]=h[ev]||[]).push(f)},emit(ev,d){window.__emitted.push([ev,d]);if(ev==='ping:t'&&typeof d==='function')d(Date.now());},close(){}};window.__fire=(ev,d)=>(h[ev]||[]).forEach(f=>f(d));setTimeout(()=>window.__fire('connect'),10);return s;};`;
 const STUB = `(function(){const mk=()=>{const f=function(){};const p=new Proxy(f,{get(t,k){if(k===Symbol.toPrimitive)return()=>0;if(k==='then')return undefined;if(k==='length')return 0;return p},set(){return true},apply(){return p},construct(){return p}});return p};window.THREE=new Proxy({},{get(t,k){return k==='REVISION'?'128':mk()}});})();`;
-const map = { '/aurex-pen-physics.js': 'aurex/pen-physics.js', '/aurex-pen': 'aurex-pen.html' };
+const map = { '/aurex-pen-physics.js': 'aurex/pen-physics.js', '/aurex-fp-intro.js': 'aurex-fp-intro.js', '/aurex-pen': 'aurex-pen.html' };
 const srv = http.createServer((req, res) => {
   const u = req.url.split('?')[0]; if (u === '/socket.io/socket.io.js') return res.writeHead(200, { 'content-type': 'application/javascript' }).end(FAKE_IO);
   if (u.startsWith('/api/')) return res.writeHead(404).end();

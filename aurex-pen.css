@@ -325,3 +325,27 @@ body.rep #role{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 104px)}body.r
 /* owner = host of a league room */
 .hosttag{margin:0 0 6px;font-weight:800;letter-spacing:.14em;font-size:12px;color:#f5c84a;text-align:center}
 .hosttag:empty{display:none}
+
+/* ---- AUREX FIRST PERSON INTRO: captions, cinema bars, look stick (no inline styles: CSP) */
+#fp{position:fixed;inset:0;z-index:6;pointer-events:none;font-family:var(--head)}
+#fp .fpbar{position:absolute;left:0;right:0;height:0;background:#000;transition:height 1.2s}
+#fp .fpbar.t{top:0}#fp .fpbar.b{bottom:0}
+#fp.bars .fpbar{height:7vh}
+#fpCap{position:absolute;left:max(18px,4vw);bottom:calc(7vh + 18px);display:flex;flex-direction:column;gap:2px;padding:8px 18px 9px;border-left:4px solid var(--gold);background:linear-gradient(90deg,rgba(4,9,22,.82),rgba(4,9,22,0));opacity:0;transform:translateX(-24px);transition:opacity .6s,transform .6s}
+#fpCap.on{opacity:1;transform:none}
+#fpCap b{font:800 clamp(20px,4.2vw,40px)/1.05 var(--head);letter-spacing:.05em;color:#fff;text-transform:uppercase;text-shadow:0 2px 14px rgba(0,0,0,.8)}
+#fpCap span{font:600 clamp(11px,2vw,16px) var(--head);letter-spacing:.18em;color:var(--gold);text-transform:uppercase}
+#fpCap small{font:600 clamp(12px,2.2vw,18px) var(--body);color:#cfe0ff;direction:rtl;text-align:left}
+#fpCap.team b{color:var(--gold)}
+#fpProg{position:absolute;left:0;right:0;top:0;height:3px;background:rgba(255,255,255,.12)}
+#fpProg i{display:block;height:100%;width:0;background:var(--gold);box-shadow:0 0 8px var(--gold)}
+#fpHint{position:absolute;left:50%;top:calc(7vh + 14px);transform:translateX(-50%);font:600 13px var(--body);color:#cfe0ff;text-shadow:0 1px 6px #000;text-align:center;max-width:92vw;opacity:.9}
+#fp:not(.me) #fpHint,#fp:not(.me) #fpStick,#fp:not(.me) #fpAuto{display:none}
+#fpTools{position:absolute;right:max(14px,env(safe-area-inset-right));top:calc(7vh + 10px);display:flex;gap:8px;pointer-events:auto}
+#fpTools button{font:700 12px var(--head);letter-spacing:.12em;color:#fff;background:rgba(4,9,22,.7);border:1px solid rgba(255,255,255,.4);border-radius:99px;padding:6px 14px;cursor:pointer}
+#fp.lock #fpTools{display:none}
+#fpStick{display:none;position:absolute;right:max(22px,env(safe-area-inset-right));bottom:calc(7vh + 24px);width:120px;height:120px;border-radius:50%;background:rgba(4,9,22,.45);border:2px solid rgba(255,255,255,.4);pointer-events:auto;touch-action:none}
+#fp.touch.me:not(.lock) #fpStick{display:block}
+#fpKnob{--x:0px;--y:0px;position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(245,200,74,.75);transform:translate(var(--x),var(--y));transition:background .15s}
+#fpKnob.p{background:rgba(245,200,74,1)}
+@media (prefers-reduced-motion:reduce){#fp .fpbar,#fpCap{transition:none}}

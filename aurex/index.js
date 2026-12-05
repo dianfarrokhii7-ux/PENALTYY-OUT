@@ -24,6 +24,7 @@ function mount(app, env = process.env) {
   asset('/aurex-scoreboard.webp', 'aurex-scoreboard.webp', 'image/webp');
   asset('/aurex-share.js', 'aurex-share.js', 'application/javascript');
   asset('/aurex-ceremony.js', 'aurex-ceremony.js', 'application/javascript');
+  asset('/aurex-fp-intro.js', 'aurex-fp-intro.js', 'application/javascript');
   asset('/aurex-pen-3d.js', 'aurex-pen-3d.js', 'application/javascript');
   asset('/aurex-pen-physics.js', 'aurex/pen-physics.js', 'application/javascript');
 
