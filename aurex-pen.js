@@ -78,7 +78,7 @@ function dotsFor(side) {
 function renderBoard() {
   if (!players.length) return;
   players.forEach((p, i) => { text('tn' + i, p.team.name); text('pn' + i, p.members.map(m => m.username + (m.userId === uid ? ' (YOU)' : '')).join(' & ')); const im = $('cr' + i); if (im.getAttribute('src') !== crest(p.team)) im.src = crest(p.team); text('sc' + i, st.goals[i]); dotsFor(i); $('nm' + i).classList.toggle('act', !!turn && turn.shooter === i); });
-  const mt = $('modeTag'); mt.textContent = stage === 'final' ? 'FINAL' : stage === 'semi' ? 'SEMI-FINAL' : league ? 'LEAGUE MATCH' : 'FRIENDLY · NOT COUNTED IN THE TABLE'; mt.classList.toggle('league', league);
+  const mt = $('modeTag'); mt.textContent = stage.startsWith('final') ? 'FINAL' : stage.startsWith('semi') ? 'SEMI-FINAL' : stage.startsWith('third') ? '3RD PLACE' : league ? 'LEAGUE MATCH' : 'FRIENDLY · NOT COUNTED IN THE TABLE'; mt.classList.toggle('league', league);
   let label = 'PENALTIES';
   if (turn) { const k = st.kicks[turn.shooter] + 1; label = k > 5 ? `SUDDEN DEATH · ${k - 5}/5` : `KICK ${k} / 5`; if (turn.retake) label = 'RETAKE'; }
   text('label', label);
@@ -399,8 +399,8 @@ function onEnd(d) {
   phase = 'end'; clearLater(); hideCard(); show('var', false); show('callbox', false); show('pad', false); text('role', ''); text('hint', ''); text('conn', ''); applyScore(d); Gfx.setAim(0, 0, 0, false, 0); Gfx.camera('end');
   const win = d.winner === me, draw = d.winner == null; text('endTitle', draw ? 'DRAW' : REP ? players[d.winner].team.name.toUpperCase() + ' WIN' : win ? 'VICTORY' : 'DEFEAT'); text('endScore', `${d.table[0]} – ${d.table[1]}`);
   text('endTeams', `${players[0].team.name}  vs  ${players[1].team.name}`);
-  const mt = $('endMode'); mt.textContent = d.stage === 'final' ? 'FINAL — official result' : d.stage === 'semi' ? 'SEMI-FINAL — official result' : d.league ? 'LEAGUE MATCH — recorded in the AUREX table' : 'FRIENDLY — not counted in the table'; mt.className = 'tagline' + (d.league ? ' league' : '');
-  const why = { normal: 'Won after the regular five kicks.', sudden_death: 'Won in sudden death.', cap_draw: 'Level after 10 kicks each — the match is a draw.' + (d.stage === 'semi' || d.stage === 'final' ? ' The team that finished higher in the league table goes through.' : ''), forfeit: REP ? 'A team left the match — 3–0 awarded to the other team.' : d.winner === me ? 'Your opponent left the match — 3–0 awarded.' : 'You left the match — 3–0 awarded to your opponent.' }[d.reason] || '';
+  const mt = $('endMode'); mt.textContent = d.stage && d.stage.startsWith('final') ? 'FINAL — official result' : d.stage && d.stage.startsWith('semi') ? 'SEMI-FINAL — official result' : d.stage && d.stage.startsWith('third') ? '3RD-PLACE PLAY-OFF' : d.league ? 'LEAGUE MATCH — recorded in the AUREX table' : 'FRIENDLY — not counted in the table'; mt.className = 'tagline' + (d.league ? ' league' : '');
+  const why = { normal: 'Won after the regular five kicks.', sudden_death: 'Won in sudden death.', cap_draw: 'Level after 10 kicks each — the match is a draw.' + (d.stage && /^(semi|final|third)/.test(d.stage) ? ' This leg is level; the aggregate across both legs decides the tie.' : ''), forfeit: REP ? 'A team left the match — 3–0 awarded to the other team.' : d.winner === me ? 'Your opponent left the match — 3–0 awarded.' : 'You left the match — 3–0 awarded to your opponent.' }[d.reason] || '';
   text('endWhy', why + (d.saved ? '' : '  (Warning: the result could not be saved — tell the owner.)'));
   if (!draw) { Gfx.react('goal', Math.max(0, actorList.findIndex(a => a.side === d.winner)), Math.max(0, actorList.findIndex(a => a.side !== d.winner))); Snd.roar(true); Gfx.crowdCheer(true); }
   if (REP) { show('repbar', false); Gfx.setReporterCam('auto'); }
@@ -512,7 +512,7 @@ function repList(d) {
   const box = $('repList'), list = (d && d.list) || [];
   if (!list.length) { box.innerHTML = '<p class="sub">No match is running right now. This list refreshes by itself — stay on this page and the next match will appear.</p>'; return; }
   box.innerHTML = list.map(m => {
-    const a = m.sides[0], b = m.sides[1], tag = m.stage === 'final' ? 'FINAL' : m.stage === 'semi' ? 'SEMI-FINAL' : m.league ? 'LEAGUE' : 'FRIENDLY';
+    const a = m.sides[0], b = m.sides[1], tag = m.stage && m.stage.startsWith('final') ? 'FINAL' : m.stage && m.stage.startsWith('semi') ? 'SEMI-FINAL' : m.stage && m.stage.startsWith('third') ? '3RD PLACE' : m.league ? 'LEAGUE' : 'FRIENDLY';
     return `<button type="button" class="repm" data-c="${esc(m.code)}"><span class="rt"><img alt="" src="${crest(a.team)}"><b>${esc(a.team.name)}</b></span><span class="rs">${m.goals[0]} – ${m.goals[1]}<small>${tag}</small></span><span class="rt r"><b>${esc(b.team.name)}</b><img alt="" src="${crest(b.team)}"></span><small class="rw">${esc(a.players.join(' & '))} vs ${esc(b.players.join(' & '))} · kicks ${m.kicks[0]}/${m.kicks[1]} · 👁 ${m.watchers}</small></button>`;
   }).join('');
   box.querySelectorAll('button').forEach(b => { b.onclick = () => { Snd.unlock(); text('repErr', ''); sock.emit('spec:watch', { code: b.dataset.c }); }; });

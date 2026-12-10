@@ -123,7 +123,7 @@ const MAX_MEMBERS = 2;
   /** Ceremony data for a fixture, or null. League: only the FIRST announced fixture while no league match has been played (the cup opening, long).
    *  Semi-finals and the final get a short version (title, pairing, fair play, next match). */
   async function openingCeremony(r) {
-    if (!r.fixture || !['league', 'semi', 'final'].includes(r.fixture.stage)) return null;
+    if (!r.fixture || !(r.fixture.stage === 'league' || /^(semi|final|third)/.test(r.fixture.stage))) return null;
     let cup; try { cup = await core.penCup(null); } catch (_) { return null; }
     if (!cup || !cup.league.started) return null;
     const base = { cup: 'AUREX PENALTY CUP', year: new Date(now()).getFullYear(), teamCount: cup.league.teamCount, serverNow: now(),
@@ -135,8 +135,9 @@ const MAX_MEMBERS = 2;
       if (!lf.length || lf[0].id !== r.fixture.id) return null;
       return { ...base, opening: true, kind: 'league', preMs: T.openingExtraMs, matchNo: 1, matchTotal: cup.progress.leagueTotal, next: nextOf(lf.find(f => f.id !== r.fixture.id && !f.played)) };
     }
-    const same = cup.fixtures.filter(f => f.stage === r.fixture.stage && f.id !== r.fixture.id && !f.played);
-    return { ...base, opening: false, kind: r.fixture.stage, preMs: T.finalExtraMs, next: r.fixture.stage === 'semi' ? nextOf(same[0]) : null };
+    const nextStage = r.fixture.stage.endsWith('a') ? r.fixture.stage.slice(0,-1) + 'b' : null;
+    const nextLeg = nextStage && cup.fixtures.find(f => f.stage === nextStage && !f.played);
+    return { ...base, opening: false, kind: r.fixture.stage, preMs: T.finalExtraMs, next: nextOf(nextLeg) };
   }
   /** Tell everybody in the room who the reporters are (only while the ceremony is on screen). */
   function ceremonyReporters(r) { if (r.ceremony && r.phase === 'intro') emit(r, 'ceremony:reporters', { reporters: reporterNames(r) }); }

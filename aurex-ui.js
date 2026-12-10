@@ -385,7 +385,7 @@ async function adminAudit(body) {
 // ---------- penalty league: table, announced matches, play-offs (the match itself lives on /aurex-pen) ----------
 let cupTimer = null;
 const RES_LABEL = { normal: '', sudden_death: 'sudden death', cap_draw: 'draw after 10 kicks each', forfeit: 'forfeit', walkover: 'walkover' };
-const STAGE_NAME = { league: 'League', semi: 'Semi-final', final: 'Final', friendly: 'Friendly' };
+const STAGE_NAME = { league: 'League', semi: 'Semi-final', final: 'Final', semi1a: 'Semi-final 1 · 1st leg', semi1b: 'Semi-final 1 · 2nd leg', semi2a: 'Semi-final 2 · 1st leg', semi2b: 'Semi-final 2 · 2nd leg', finala: 'Final · 1st leg', finalb: 'Final · 2nd leg', thirda: '3rd place · 1st leg', thirdb: '3rd place · 2nd leg', friendly: 'Friendly' };
 const fmtWhen = iso => (iso ? new Date(iso).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Time to be announced');
 const toLocalInput = iso => { if (!iso) return ''; const d = new Date(iso), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 const fromLocalInput = v => (v ? new Date(v).toISOString() : null);
@@ -498,27 +498,39 @@ function nextMatchCard(d, onOpen) {
 // ---------- play-off bracket ----------
 const ORD = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
 function bracketView(d) {
-  const n = d.league.teamCount; if (!d.league.started || (n !== 6 && n !== 8)) return null;
-  const seeds = d.standings, anyPlayed = seeds.some(r => r.played > 0), fixed = d.league.phase !== 'league';
-  const seed = i => { const r = seeds[i]; return r ? { id: r.teamId, name: r.name, hasLogo: r.hasLogo } : null; };
-  const semis = d.fixtures.filter(f => f.stage === 'semi'), fin = d.fixtures.find(f => f.stage === 'final');
-  const byPair = (a, b) => semis.find(f => (f.teamA.id === a.id && f.teamB.id === b.id) || (f.teamA.id === b.id && f.teamB.id === a.id));
-  const fxRows = f => [[f.teamA, f.score && f.score.a], [f.teamB, f.score && f.score.b]].map(([t, sc]) => ({ team: t, score: sc == null ? null : sc, win: f.played && f.winnerTeamId === t.id }));
-  const projRows = (i, j) => [i, j].map(k => ({ team: anyPlayed || fixed ? seed(k) : null, label: ORD[k] + ' place', proj: !fixed }));
-  const semiCard = (title, i, j) => { const a = seed(i), b = seed(j), f = fixed && a && b ? byPair(a, b) : null; return { title, f, rows: f ? fxRows(f) : projRows(i, j), win: f && f.played ? (f.winnerTeamId === f.teamA.id ? f.teamA : f.teamB) : null }; };
-  const cards = n === 8 ? [semiCard('Semi-final 1', 0, 3), semiCard('Semi-final 2', 1, 2)] : [semiCard('Semi-final', 1, 2)];
-  const winRow = (c, label) => ({ team: c.win, label, proj: false });
-  const finalRows = fin ? fxRows(fin) : n === 8 ? [winRow(cards[0], 'Winner SF1'), winRow(cards[1], 'Winner SF2')] : [{ team: fixed || anyPlayed ? seed(0) : null, label: '1st place', proj: !fixed }, winRow(cards[0], 'Winner of the semi-final')];
-  const meta = f => (!f ? 'Not set yet' : f.played ? 'Played' : f.scheduledAt ? fmtWhen(f.scheduledAt) : 'Time to be announced');
-  const row = r => h('div', { class: 'bk-team' + (r.win ? ' win' : '') + (r.proj ? ' proj' : '') }, r.team ? crest(r.team, true) : h('span', { class: 'bk-ph' }), h('span', { class: 'bk-name' }, r.team ? r.team.name : r.label), r.score != null ? h('b', { class: 'bk-sc' }, r.score) : null);
-  const card = (title, rows, f) => h('div', { class: 'bk-card' + (f && f.mine ? ' mine' : '') + (f && f.open ? ' open' : '') }, h('div', { class: 'bk-title' }, h('span', null, title), h('span', { class: 'muted' }, meta(f))), rows.map(row));
-  const col1 = n === 8 ? cards.map(c => card(c.title, c.rows, c.f)) : [h('div', { class: 'bk-card bye' }, h('div', { class: 'bk-title' }, h('span', null, 'Direct to the final'), h('span', { class: 'muted' }, '1st place')), row({ team: fixed || anyPlayed ? seed(0) : null, label: '1st place', proj: !fixed })), card(cards[0].title, cards[0].rows, cards[0].f)];
-  const champ = d.league.champion;
-  return h('div', { class: 'panel bkwrap' }, h('div', { class: 'bk', role: 'group', 'aria-label': 'Play-off bracket' },
-    h('div', { class: 'bk-col semis' }, h('div', { class: 'bk-head' }, 'Semi-finals'), col1),
-    h('div', { class: 'bk-col' }, h('div', { class: 'bk-head' }, 'Final'), card('Final', finalRows, fin)),
-    h('div', { class: 'bk-col' }, h('div', { class: 'bk-head' }, 'Champion'), h('div', { class: 'bk-card champ' + (champ ? ' won' : '') }, champ ? [crest(champ), h('b', null, champ.name)] : [h('div', { class: 'bk-trophy', 'aria-hidden': 'true' }, '🏆'), h('span', { class: 'muted' }, 'To be decided')]))),
-    fixed ? null : h('p', { class: 'muted small mt6' }, 'Projected from the current table — the real pairings are set when the round robin ends.'));
+  const n = d.league.teamCount; if (!d.league.started || ![4,6,8].includes(n)) return null;
+  const seeds = d.standings, fixed = d.league.phase !== 'league';
+  const seed = i => { const r = seeds[i]; return r ? { id:r.teamId, name:r.name, hasLogo:r.hasLogo } : null; };
+  const legsFor = prefix => d.fixtures.filter(f => f.stage.startsWith(prefix));
+  const tie = (prefix, title, projectedPair) => {
+    const legs = legsFor(prefix), first = legs[0] || null;
+    if (!legs.length) { const projected = seeds.some(r => r.played > 0); return { title, legs:[], teams:projectedPair.map(i => projected || fixed ? seed(i) : null), total:null, winner:null }; }
+    const teams = [first.teamA, first.teamB];
+    const totals = new Map(teams.map(t => [t.id,0]));
+    for (const f of legs) if (f.score) { totals.set(f.teamA.id,(totals.get(f.teamA.id)||0)+f.score.a); totals.set(f.teamB.id,(totals.get(f.teamB.id)||0)+f.score.b); }
+    const complete = legs.length===2 && legs.every(f=>f.played);
+    const x=totals.get(teams[0].id)||0, y=totals.get(teams[1].id)||0;
+    const r0=seeds.find(r=>r.teamId===teams[0].id), r1=seeds.find(r=>r.teamId===teams[1].id);
+    const winner=complete ? (x===y ? ((r0?.rank||99)<(r1?.rank||99)?teams[0]:teams[1]) : (x>y?teams[0]:teams[1])) : null;
+    return { title, legs, teams, total:[x,y], winner };
+  };
+  const sf1=tie('semi1','Semi-final 1',[0,3]), sf2=tie('semi2','Semi-final 2',[1,2]);
+  const fin=tie('final','Final',[]), third=tie('third','3rd place',[]);
+  const meta=f=>!f?'Not set yet':f.played?'Played':f.scheduledAt?fmtWhen(f.scheduledAt):'Time to be announced';
+  const row=(team,score,win)=>h('div',{class:'bk-team'+(win?' win':'')},team?crest(team,true):h('span',{class:'bk-ph'}),h('span',{class:'bk-name'},team?team.name:'To be decided'),score!=null?h('b',{class:'bk-sc'},score):null);
+  const tieCard=t=>{
+    const f=t.legs[0]||null, a=t.teams[0]||null,b=t.teams[1]||null;
+    const total=t.total;
+    return h('div',{class:'bk-card'+(t.legs.some(x=>x.mine)?' mine':'')},h('div',{class:'bk-title'},h('span',null,t.title),h('span',{class:'muted'},meta(t.legs[1]||f))),
+      row(a,total?total[0]:null,t.winner&&a&&t.winner.id===a.id),row(b,total?total[1]:null,t.winner&&b&&t.winner.id===b.id),
+      t.legs.map(fx=>h('div',{class:'muted small'},`${fx.stage.endsWith('a')?'1st leg':'2nd leg'} · ${meta(fx)}${fx.score?` · ${fx.score.a}–${fx.score.b}`:''}`)));
+  };
+  const champ=d.league.champion;
+  return h('div',{class:'panel bkwrap'},h('div',{class:'bk','role':'group','aria-label':'Play-off bracket'},
+    h('div',{class:'bk-col semis'},h('div',{class:'bk-head'},'Semi-finals'),tieCard(sf1),tieCard(sf2)),
+    h('div',{class:'bk-col'},h('div',{class:'bk-head'},'Final'),tieCard(fin),h('div',{class:'bk-head mt8'},'3rd place'),tieCard(third)),
+    h('div',{class:'bk-col'},h('div',{class:'bk-head'},'Champion'),h('div',{class:'bk-card champ'+(champ?' won':'')},champ?[crest(champ),h('b',null,champ.name)]:[h('div',{class:'bk-trophy','aria-hidden':'true'},'🏆'),h('span',{class:'muted'},'To be decided')]))),
+    fixed?null:h('p',{class:'muted small mt6'},'Projected from the current table — the four highest-ranked teams qualify when the league ends.'));
 }
 
 // ---------- champions ceremony ----------

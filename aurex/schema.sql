@@ -111,7 +111,7 @@ ALTER TABLE aurex_pen_matches ADD COLUMN IF NOT EXISTS stage TEXT NOT NULL DEFAU
 ALTER TABLE aurex_pen_matches ADD COLUMN IF NOT EXISTS fixture_id INTEGER;
 CREATE TABLE IF NOT EXISTS aurex_pen_fixtures (
   id SERIAL PRIMARY KEY,
-  stage TEXT NOT NULL CHECK (stage IN ('league','semi','final')),
+  stage TEXT NOT NULL CHECK (stage IN ('league','semi','final','semi1a','semi1b','semi2a','semi2b','finala','finalb','thirda','thirdb')),
   team_a INTEGER NOT NULL REFERENCES teams(id),
   team_b INTEGER NOT NULL REFERENCES teams(id),
   scheduled_at TIMESTAMPTZ,                  -- NULL until the owner announces the time
@@ -121,4 +121,7 @@ CREATE TABLE IF NOT EXISTS aurex_pen_fixtures (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   CHECK (team_a <> team_b)
 );
+DROP INDEX IF EXISTS aurex_pen_fixtures_pair_idx;
+ALTER TABLE aurex_pen_fixtures DROP CONSTRAINT IF EXISTS aurex_pen_fixtures_stage_check;
+ALTER TABLE aurex_pen_fixtures ADD CONSTRAINT aurex_pen_fixtures_stage_check CHECK (stage IN ('league','semi','final','semi1a','semi1b','semi2a','semi2b','finala','finalb','thirda','thirdb'));
 CREATE UNIQUE INDEX IF NOT EXISTS aurex_pen_fixtures_pair_idx ON aurex_pen_fixtures(stage, LEAST(team_a, team_b), GREATEST(team_a, team_b));

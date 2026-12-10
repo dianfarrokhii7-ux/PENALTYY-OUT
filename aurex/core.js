@@ -201,25 +201,55 @@ function createCore({ store, env = process.env }) {
     }
     throw err(500, 'CODE_FAILED', 'Could not pick a free room code. Try again.');
   }
-  /** Moves the league forward after every result: round robin done -> play-offs (or champion) -> final -> champion. Idempotent and serialised. */
+  /** Advances the top-four, home-and-away knock-out. Aggregate goals decide each tie. */
   async function doAdvance() {
-    const L = await store.getPenLeague(); if (L.phase !== 'league' && L.phase !== 'playoffs') return L;
+    let L = await store.getPenLeague();
+    let fx = await store.listPenFixtures();
+    const hasNewKnockout = fx.some(f => /^(semi[12][ab]|final[ab]|third[ab])$/.test(f.stage));
+    let upgradedFinished = false;
+    // Upgrade an already-finished/old-format cup in place: keep every league result and table point.
+    if (L.phase === 'finished' && !hasNewKnockout) {
+      const lf = fx.filter(f => f.stage === 'league');
+      if (lf.length && lf.every(f => f.matchId)) { await store.setPenLeaguePhase('playoffs', null); L = await store.getPenLeague(); upgradedFinished = true; }
+    }
+    if (L.phase !== 'league' && L.phase !== 'playoffs') return L;
     const n = (L.teams || []).length; if (!Rules.LEAGUE_SIZES.includes(n)) return L;
-    const fx = await store.listPenFixtures();
     if (L.phase === 'league') {
       const lf = fx.filter(f => f.stage === 'league');
       if (lf.length < Rules.leagueMatchCount(n) || lf.some(f => !f.matchId)) return L;
       const { ranked } = await rankLeague(L);
-      if (n === 4) { await store.setPenLeaguePhase('finished', ranked[0]); return store.getPenLeague(); }
-      for (const [a, b] of Rules.semiPairs(ranked)) await addFixture('semi', a, b, null);
-      await store.setPenLeaguePhase('playoffs'); return store.getPenLeague();
+      for (const [i, pair] of Rules.semiPairs(ranked).entries()) {
+        const [a,b] = pair; await addFixture(`semi${i+1}a`, a, b, null); await addFixture(`semi${i+1}b`, b, a, null);
+      }
+      await store.setPenLeaguePhase('playoffs', null); return store.getPenLeague();
     }
-    const { ranked, rankOf } = await rankLeague(L), semis = fx.filter(f => f.stage === 'semi'), fin = fx.find(f => f.stage === 'final');
-    const win = f => Rules.knockoutWinner(f.teamA, f.teamB, f.winnerTeam, rankOf);
-    if (fin) { if (fin.matchId) await store.setPenLeaguePhase('finished', win(fin)); }
-    else if (semis.length === Rules.semiPairs(ranked).length && semis.every(f => f.matchId)) {
-      const order = Rules.semiPairs(ranked).map(([a, b]) => semis.find(f => Rules.pairKey(f.teamA, f.teamB) === Rules.pairKey(a, b)));
-      const [a, b] = Rules.finalPair(ranked, order.map(win)); await addFixture('final', a, b, null);
+    // A cup already in the old one-legged play-off phase is upgraded without touching its table.
+    if (!fx.some(f => /^(semi[12][ab])$/.test(f.stage)) && (upgradedFinished || fx.some(f => f.stage === 'semi' || f.stage === 'final'))) {
+      const { ranked } = await rankLeague(L);
+      for (const [i, pair] of Rules.semiPairs(ranked).entries()) { const [a,b] = pair; await addFixture(`semi${i+1}a`,a,b,null); await addFixture(`semi${i+1}b`,b,a,null); }
+      return store.getPenLeague();
+    }
+    const { ranked, rankOf } = await rankLeague(L);
+    const tieWinner = (stages, pair) => {
+      const legs = fx.filter(f => stages.includes(f.stage) && Rules.pairKey(f.teamA,f.teamB) === Rules.pairKey(pair[0],pair[1]));
+      if (legs.length !== 2 || legs.some(f => !f.matchId)) return null;
+      const totals = new Map([[pair[0],0],[pair[1],0]]);
+      for (const f of legs) { const m = f.match; if (!m) continue; totals.set(m.teamA, (totals.get(m.teamA)||0) + m.goalsA); totals.set(m.teamB, (totals.get(m.teamB)||0) + m.goalsB); }
+      const x=totals.get(pair[0]), y=totals.get(pair[1]);
+      return x === y ? ((rankOf.get(pair[0])||99) < (rankOf.get(pair[1])||99) ? pair[0] : pair[1]) : (x > y ? pair[0] : pair[1]);
+    };
+    const pairs = Rules.semiPairs(ranked);
+    const winners = pairs.map((p,i) => tieWinner([`semi${i+1}a`,`semi${i+1}b`],p));
+    if (winners.every(Boolean) && !fx.some(f => f.stage === 'finala')) {
+      const [a,b] = Rules.finalPair(ranked,winners);
+      await addFixture('finala',a,b,null); await addFixture('finalb',b,a,null);
+      const losers = pairs.map((p,i) => p.find(id => id !== winners[i]));
+      await addFixture('thirda',losers[0],losers[1],null); await addFixture('thirdb',losers[1],losers[0],null);
+      return store.getPenLeague();
+    }
+    if (fx.some(f => f.stage === 'finala') && fx.filter(f => ['finala','finalb','thirda','thirdb'].includes(f.stage)).length === 4 && fx.filter(f => ['finala','finalb','thirda','thirdb'].includes(f.stage)).every(f => f.matchId)) {
+      const fw = tieWinner(['finala','finalb'],[fx.find(f=>f.stage==='finala').teamA,fx.find(f=>f.stage==='finala').teamB]);
+      if (fw) await store.setPenLeaguePhase('finished',fw);
     }
     return store.getPenLeague();
   }

@@ -16,18 +16,17 @@ Table: win 3, draw 1, loss 0; tie-break goal difference, goals for, name. Leavin
 3. **The room opens at the announced time.** Before that the code answers "room opens on …". Only the registered players of the two teams can enter, and only until the match has a result. Both teams can also use the *Enter match* button on the cup page.
 4. **Table:** win 3, draw 1, loss 0; tie-break goal difference, goals for, name. Only announced **league fixtures** count; matches from the lobby (quick queue / private code) are **always friendlies**.
 5. **After the last league match** the game moves on by itself:
-   - **4 teams:** the table leader is the champion.
-   - **6 teams:** top 3 go through. 2nd v 3rd play the semi-final; the winner meets the 1st-placed team in the final.
-   - **8 teams:** top 4 go through. 1st v 4th and 2nd v 3rd in the semi-finals; the winners meet in the final.
-   Semi-finals/final are created automatically (with their room codes); the owner only announces their time. Play-off matches never touch the league table.
-6. **Drawn knock-out** (still level after 10 kicks each): the team that finished higher in the league table goes through.
+   - **4, 6 or 8 teams:** the top four qualify. 1st v 4th and 2nd v 3rd play the semi-finals.
+   - Every semi-final, the final and the 3rd-place tie are played over **two legs**. The aggregate goals across both legs decide the tie; if the aggregate is level, the team ranked higher in the league table advances.
+   - The semi-final winners meet in the final; the two semi-final losers play for 3rd place.
+   All legs are created automatically (with their room codes); the owner only announces their times. Play-off matches never touch the league table.
 7. **A team does not show up:** the owner awards a **3–0 walkover** (match row → "X wins 3–0"). Leaving a started match is still a 3–0 forfeit.
 
 Room codes are visible only to the owner and to the two teams of that match. A fixture can carry exactly one result (database-enforced); nothing is ever counted twice. Everything the owner does is written to the activity log.
 
 ## Cup page extras
 - **Next match card** with a live countdown (server clock); at the announced time it switches to *ROOM OPEN* and enables **Enter match** for the two teams.
-- **Play-off bracket** (6 and 8 teams): projected from the current table during the round robin, real pairings and scores afterwards, champion slot at the end.
+- **Play-off bracket** (4, 6 and 8 teams): projected from the current table during the round robin, real pairings and scores afterwards, champion slot at the end.
 - **Champions ceremony:** trophy, crest, confetti, shown once per browser when the league finishes (button *Replay ceremony*; reduced-motion users get no confetti).
 - **Share cards:** 1080×1350 PNG (`aurex-share.js`) of any played match, of the final result on the match end screen, and of the champions. Uses the share sheet on phones, a download elsewhere.
 - **Sudden death in the match:** darker edges, a throbbing red rim and a tag (`SCORE OR LOSE`, `SCORE TO WIN`, `SAVE TO WIN`, `SAVE OR LOSE`) on the deciding kick, a heartbeat and a hushed crowd, a gasp on a post or a late save.
