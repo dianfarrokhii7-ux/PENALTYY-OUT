@@ -191,7 +191,7 @@ function createCore({ store, env = process.env }) {
   };
   async function rankLeague(L) {                       // final league ranking of the teams that entered the league
     const teams = await store.listTeams(), byId = new Map(teams.map(t => [t.id, t]));
-    const rows = Rules.computeStandings((L.teams || []).map(id => byId.get(id)).filter(Boolean).map(teamLite), await store.allLeaguePenMatches());
+    const rows = L.standingsSnapshot || Rules.computeStandings((L.teams || []).map(id => byId.get(id)).filter(Boolean).map(teamLite), await store.allLeaguePenMatches());
     return { rows, byId, ranked: rows.map(r => r.teamId), rankOf: new Map(rows.map(r => [r.teamId, r.rank])) };
   }
   async function addFixture(stage, a, b, when) {
@@ -261,10 +261,11 @@ function createCore({ store, env = process.env }) {
     const byId = new Map(teams.map(t => [t.id, t]));
     const entered = league.started && league.teams ? league.teams.map(id => byId.get(id)).filter(Boolean) : null;
     const shown = entered || teams.filter(t => CUP_TEAM_OK.includes(t.status));
-    const standings = Rules.computeStandings(shown.map(teamLite), lm), rankOf = new Map(standings.map(r => [r.teamId, r.rank]));
+    const standings = league.standingsSnapshot || Rules.computeStandings(shown.map(teamLite), lm), rankOf = new Map(standings.map(r => [r.teamId, r.rank]));
     let myTeamId = null; if (viewer) { const mt = await store.getActiveTeamForUser(viewer.id); myTeamId = mt ? mt.id : null; }
     const isOwner = !!viewer && viewer.role === 'OWNER', nowMs = Date.now();
-    const fxView = fixtures.map(f => {
+    const visibleFixtures = league.phase === 'playoffs' || league.phase === 'finished' ? fixtures.filter(f => f.stage !== 'league') : fixtures;
+    const fxView = visibleFixtures.map(f => {
       const mine = myTeamId != null && (f.teamA === myTeamId || f.teamB === myTeamId), when = f.scheduledAt ? +new Date(f.scheduledAt) : null, m = f.match;
       const flip = m && m.teamA !== f.teamA;                                   // the stored match may list the sides the other way round
       const score = m ? { a: flip ? m.goalsB : m.goalsA, b: flip ? m.goalsA : m.goalsB, reason: m.reason } : null;

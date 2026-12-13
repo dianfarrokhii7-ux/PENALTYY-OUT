@@ -125,3 +125,6 @@ DROP INDEX IF EXISTS aurex_pen_fixtures_pair_idx;
 ALTER TABLE aurex_pen_fixtures DROP CONSTRAINT IF EXISTS aurex_pen_fixtures_stage_check;
 ALTER TABLE aurex_pen_fixtures ADD CONSTRAINT aurex_pen_fixtures_stage_check CHECK (stage IN ('league','semi','final','semi1a','semi1b','semi2a','semi2b','finala','finalb','thirda','thirdb'));
 CREATE UNIQUE INDEX IF NOT EXISTS aurex_pen_fixtures_pair_idx ON aurex_pen_fixtures(stage, LEAST(team_a, team_b), GREATEST(team_a, team_b));
+
+-- AUREX ELITE CHAMPIONSHIP 2026: imported completed group-stage standings snapshot
+ALTER TABLE aurex_pen_league ADD COLUMN IF NOT EXISTS standings_snapshot JSONB;

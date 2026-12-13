@@ -184,8 +184,8 @@ function create(url, env = process.env) {
     },
     // ---- AUREX penalty cup
     async getPenLeague() {
-      const r = (await q('SELECT started_at, started_by, phase, teams, champion_team FROM aurex_pen_league WHERE id = 1')).rows[0] || {};
-      return { started: !!r.started_at && !!r.phase && r.phase !== 'idle', startedAt: r.started_at ? iso(r.started_at) : null, startedBy: r.started_by || null, phase: r.phase || 'idle', teams: r.teams || null, champion: r.champion_team || null };
+      const r = (await q('SELECT started_at, started_by, phase, teams, champion_team, standings_snapshot FROM aurex_pen_league WHERE id = 1')).rows[0] || {};
+      return { started: !!r.started_at && !!r.phase && r.phase !== 'idle', startedAt: r.started_at ? iso(r.started_at) : null, startedBy: r.started_by || null, phase: r.phase || 'idle', teams: r.teams || null, champion: r.champion_team || null, standingsSnapshot: r.standings_snapshot || null };
     },
     async startPenLeague(userId, teamIds) {
       // allowed only while the phase is still idle (a league started under the old rules has no phase and is restarted cleanly: old matches have no fixture, so they never count)
