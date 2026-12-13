@@ -194,3 +194,13 @@ a.tlink.inline{display:inline-flex;align-items:center;gap:8px}a.tlink.inline:hov
 .wl{display:flex;height:10px;margin-top:14px;border-radius:99px;overflow:hidden;gap:2px;background:var(--line)}
 .wl i{display:block}.wl .w{background:var(--good)}.wl .d{background:var(--warn)}.wl .l{background:var(--bad)}
 @media(max-width:520px){.profile-hero{flex-direction:column;text-align:center}.profile-hero .row{justify-content:center}.statgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* AUREX ELITE CHAMPIONSHIP 2026 – Persian standings */
+.aurex-fa-table { direction: rtl; }
+.aurex-fa-table table { direction: rtl; min-width: 760px; }
+.aurex-fa-table th,
+.aurex-fa-table td { text-align: center; white-space: nowrap; }
+.aurex-fa-table th { font-family: Tahoma, Arial, sans-serif; }
+.aurex-fa-table td:nth-last-child(2) { text-align: right; min-width: 170px; }
+.aurex-fa-table .row { flex-direction: row; justify-content: flex-start; }

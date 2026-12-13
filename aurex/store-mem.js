@@ -4,7 +4,7 @@ const clone = o => (o == null ? o : JSON.parse(JSON.stringify(o)));
 const dupErr = code => Object.assign(new Error(code), { code });
 
 function create() {
-  const S = { users: [], sessions: new Map(), teams: [], members: [], audit: [], owner: false, seq: 0, uid: 0, tid: 0, aid: 0, penLeague: { startedAt: null, startedBy: null, phase: 'idle', teams: null, champion: null, standingsSnapshot: null }, penMatches: [], penFixtures: [], fid: 0 };
+  const S = { users: [], sessions: new Map(), teams: [], members: [], audit: [], owner: false, seq: 0, uid: 0, tid: 0, aid: 0, penLeague: { startedAt: null, startedBy: null, phase: 'idle', teams: null, champion: null }, penMatches: [], penFixtures: [], fid: 0 };
   const userOut = u => (u ? { id: u.id, username: u.username, role: u.role, status: u.status, createdAt: u.createdAt, passHash: u.passHash, recoveryHash: u.recoveryHash } : null);
   const memberRows = tid => S.members.filter(m => m.teamId === tid).sort((a, b) => a.slot - b.slot)
     .map(m => ({ userId: m.userId, username: S.users.find(u => u.id === m.userId).username, slot: m.slot }));
@@ -83,10 +83,10 @@ function create() {
     async nextTeamNumber() { return ++S.seq; },
     async getLogo(teamId) { const t = S.teams.find(x => x.id === teamId); return t && t.logo ? { mime: t.logo.mime, data: Buffer.from(t.logo.data) } : null; },
     // ---- AUREX penalty cup
-    async getPenLeague() { const L = S.penLeague; return { started: !!L.startedAt, startedAt: L.startedAt, startedBy: L.startedBy, phase: L.phase || 'idle', teams: L.teams ? L.teams.slice() : null, champion: L.champion || null, standingsSnapshot: L.standingsSnapshot || null }; },
+    async getPenLeague() { const L = S.penLeague; return { started: !!L.startedAt, startedAt: L.startedAt, startedBy: L.startedBy, phase: L.phase || 'idle', teams: L.teams ? L.teams.slice() : null, champion: L.champion || null }; },
     async startPenLeague(userId, teamIds) {
       if (S.penLeague.startedAt && S.penLeague.phase !== 'idle') return { kind: 'ALREADY', startedAt: S.penLeague.startedAt };
-      S.penLeague = { startedAt: new Date().toISOString(), startedBy: userId, phase: 'league', teams: (teamIds || []).slice(), champion: null, standingsSnapshot: null }; return { kind: 'OK', startedAt: S.penLeague.startedAt };
+      S.penLeague = { startedAt: new Date().toISOString(), startedBy: userId, phase: 'league', teams: (teamIds || []).slice(), champion: null }; return { kind: 'OK', startedAt: S.penLeague.startedAt };
     },
     async setPenLeaguePhase(phase, champion) { S.penLeague.phase = phase; if (champion !== undefined) S.penLeague.champion = champion; },
     // fixtures: scheduled matches with a room code that opens at the announced time

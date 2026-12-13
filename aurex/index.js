@@ -34,7 +34,17 @@ function mount(app, env = process.env) {
     app.use('/api/aurex', (_req, res) => res.status(503).json({ error: { code: 'NOT_CONFIGURED', message: 'AUREX is not configured on this server yet.' } }));
     return null;
   }
-  const ready = store.migrate().then(() => { console.log(`[aurex] ready (${store.kind})`); return true; }, e => { console.error('[aurex] database setup failed:', e.message); return false; });
+  const ready = store.migrate().then(async () => {
+    try {
+      const seeded = await require('./elite-seed').seedElite2026(store, env);
+      if (!seeded.skipped) console.log(`[aurex] Elite 2026 seed ready (new accounts: ${seeded.createdUsers}, new teams: ${seeded.createdTeams}).`);
+    } catch (e) {
+      // A bad seed configuration must not take an otherwise healthy AUREX service offline.
+      console.error('[aurex] Elite 2026 seed failed:', e.message);
+    }
+    console.log(`[aurex] ready (${store.kind})`);
+    return true;
+  }, e => { console.error('[aurex] database setup failed:', e.message); return false; });
   const api = createApi({ store, env });
   const t = setInterval(() => store.purgeExpiredSessions().catch(() => {}), 3600e3); if (t.unref) t.unref();
   app.use('/api/aurex', async (req, res) => {

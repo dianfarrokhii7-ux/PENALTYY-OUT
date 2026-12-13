@@ -396,15 +396,15 @@ function formatNote(n) {
     : 'The league is played with 4, 6 or 8 teams: everybody plays everybody once, then the best teams go on to the play-offs.';
 }
 function cupTable(rows, started) {
-  const cols = ['#', 'Team', 'P', 'W', 'D', 'L', 'GF', 'GA', 'GD', 'Pts', 'Form'];
-  return h('div', { class: 'panel scroll' }, h('table', { class: 'tbl' },
+  // Persian championship table: RTL column order mirrors the supplied AUREX 2026 reference.
+  const cols = ['امتیاز', 'باخت', 'مساوی', 'برد', 'تفاضل', 'گل خورده', 'گل زده', 'بازی', 'تیم', 'رتبه'];
+  return h('div', { class: 'panel scroll aurex-fa-table', dir: 'rtl', lang: 'fa' }, h('table', { class: 'tbl' },
     h('thead', null, h('tr', null, cols.map(c => h('th', null, c)))),
     h('tbody', null, rows.map(r => h('tr', null,
-      h('td', null, started || r.played ? r.rank : '–'),
-      h('td', null, h('div', { class: 'row' }, crest({ id: r.teamId, name: r.name, hasLogo: r.hasLogo }, true), h('a', { class: 'tlink inline', href: '#/teams/' + r.teamId }, h('b', null, r.name)))),
-      ...[r.played, r.won, r.drawn, r.lost, r.gf, r.ga, (r.gd > 0 ? '+' : '') + r.gd].map(v => h('td', null, v)),
       h('td', null, h('b', null, r.points)),
-      h('td', null, (r.form || []).map(f => h('span', { class: 'chip ' + f }, f))))))));
+      ...[r.lost, r.drawn, r.won, (r.gd > 0 ? '+' : '') + r.gd, r.ga, r.gf, r.played].map(v => h('td', null, v)),
+      h('td', null, h('div', { class: 'row' }, crest({ id: r.teamId, name: r.name, hasLogo: r.hasLogo }, true), h('a', { class: 'tlink inline', href: '#/teams/' + r.teamId }, h('b', null, r.name)))),
+      h('td', null, h('b', null, started || r.played ? r.rank : '–')))))));
 }
 function cupResults(list) {
   if (!list.length) return h('p', { class: 'muted' }, 'No penalty matches have been played yet.');
@@ -572,7 +572,7 @@ function maybeCeremony(d) {
 }
 async function viewCup() {
   const body = h('div', null, h('p', { class: 'muted' }, 'Loading…'));
-  shell('cup', h('h2', null, 'AUREX Penalty Cup'), body);
+  shell('cup', h('h2', null, 'AUREX ELITE CHAMPIONSHIP 2026 · لیگ قهرمانی'), body);
   clearInterval(cupTimer);
   const load = async () => {
     const d = await api('GET', '/pen/cup'), my = S.team && S.team.status === 'active';
@@ -581,7 +581,7 @@ async function viewCup() {
       leagueBanner(d), nextCard,
       bracket ? [h('h3', { class: 'mt14 mb6' }, 'Play-offs'), bracket] : null,
       d.league.started ? [h('h3', { class: 'mt14 mb6' }, 'Matches'), fixtureTable(d.fixtures, false)] : null,
-      h('h3', { class: 'mt14 mb6' }, 'Table'), cupTable(d.standings, d.league.started),
+      h('h3', { class: 'mt14 mb6' }, 'جدول رده‌بندی'), cupTable(d.standings, d.league.started),
       h('section', { class: 'panel mt14 mb14' }, h('h3', { class: 'mb6' }, 'Friendly duel'),
         h('p', { class: 'muted mb14' }, 'Practise against another team in a private room or the quick queue. Friendlies never count. One shoots, one keeps goal, then you swap. Five kicks each, sudden death if level, a draw if it is still level after ten kicks each. An AI referee and VAR watch every kick.'),
         h('div', { class: 'row' }, h('a', { class: 'btn' + (my ? '' : ' disabled'), href: my ? '/aurex-pen' : null, 'aria-disabled': my ? null : 'true' }, 'Play a friendly'), my ? null : h('span', { class: 'muted' }, 'Your team must be active to play.'))),
@@ -601,8 +601,8 @@ async function adminLeague(body) {
   const activeCount = teams.filter(t => t.status === 'active').length, okSize = [4, 6, 8].includes(activeCount);
   if (!L.started) {
     return body.replaceChildren(h('section', { class: 'panel' }, h('h3', { class: 'mb6' }, 'Penalty league'),
-      h('p', { class: 'muted mb14' }, 'The league is played with 4, 6 or 8 ACTIVE teams. When you press Start the teams are frozen. Then you announce every match (who plays whom and when); the game picks a room code for each and opens it at the announced time. Every team plays every other team once.'),
-      h('ul', { class: 'muted mb14' }, h('li', null, '4 teams: the table leader is the champion.'), h('li', null, '6 teams: top 3 go on. 2nd v 3rd in the semi-final, the winner plays the 1st in the final.'), h('li', null, '8 teams: top 4 go on. 1st v 4th and 2nd v 3rd, the winners play the final.')),
+      h('p', { class: 'muted mb14' }, 'فرمت AUREX ELITE CHAMPIONSHIP 2026: لیگ ۶ تیمی به‌صورت تک‌مرحله‌ای (هر تیم ۵ بازی با پنج تیم دیگر؛ مجموعاً ۱۵ مسابقه)، برد ۳ امتیاز، مساوی ۱ و باخت صفر. چهار تیم برتر به نیمه‌نهایی رفت‌وبرگشت می‌رسند؛ رتبه اول با چهارم و رتبه دوم با سوم بازی می‌کند. فینال و رده‌بندی نیز رفت‌وبرگشت هستند. با زدن Start تیم‌ها ثابت می‌شوند و سپس زمان مسابقات اعلام می‌شود.'),
+      h('ul', { class: 'muted mb14' }, h('li', null, '4 teams: the table leader is the champion.'), h('li', null, '6 teams: every team plays the other five once (15 league matches); top four qualify for two-legged semi-finals (1st v 4th, 2nd v 3rd), followed by two-legged final and third-place tie.'), h('li', null, '8 teams: top 4 go on. 1st v 4th and 2nd v 3rd, the winners play the final.')),
       h('div', { class: 'banner ' + (okSize ? 'good' : 'warn') + ' mb14' }, `Active teams right now: ${activeCount}. ` + (okSize ? 'Ready to start.' : 'Activate or suspend teams until there are exactly 4, 6 or 8.')),
       h('button', { class: 'btn primary', disabled: !okSize, onclick: async () => { const v = await ask({ title: 'Start the penalty league', text: `${activeCount} teams enter the league. The list is frozen from now on. This cannot be undone.`, confirm: 'Start league' }); if (v) run(api('POST', '/admin/pen/league/start'), 'League started', reload); } }, 'Start league'),
       h('h3', { class: 'mt14 mb6' }, 'Latest results'), cupResults(d.recent)));
@@ -611,7 +611,7 @@ async function adminLeague(body) {
   const selB = h('select', { 'aria-label': 'Team B' }, h('option', { value: '' }, 'Team B'), d.teams.map(t => h('option', { value: t.id }, t.name)));
   const when = h('input', { type: 'datetime-local', 'aria-label': 'Match time' });
   const add = h('button', { class: 'btn primary', onclick: () => { if (!selA.value || !selB.value) return toast('Pick both teams', true); run(api('POST', '/admin/pen/fixtures', { teamA: +selA.value, teamB: +selB.value, scheduledAt: fromLocalInput(when.value) }), 'Match announced', reload); } }, 'Announce match');
-  const gen = h('button', { class: 'btn', onclick: () => run(api('POST', '/admin/pen/fixtures/generate'), 'Pairings created — now set the times', reload) }, 'Create all missing pairings');
+  const gen = h('button', { class: 'btn', onclick: () => run(api('POST', '/admin/pen/fixtures/generate'), 'Pairings created — now set the times', reload) }, 'ساخت تمام مسابقات لیگ');
   body.replaceChildren(h('section', { class: 'panel' }, h('h3', { class: 'mb6' }, 'Penalty league'), leagueBanner(d),
     L.phase === 'league' ? h('div', null, h('h3', { class: 'mb6' }, 'Announce a match'),
       h('p', { class: 'muted mb14' }, `${d.progress.leagueAnnounced} of ${d.progress.leagueTotal} league matches announced. Pick the two teams and the time; the game chooses the room code, which opens at that time. Leave the time empty to set it later.`),

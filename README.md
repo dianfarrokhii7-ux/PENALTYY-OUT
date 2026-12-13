@@ -81,8 +81,3 @@ Accounts, team registration with owner approval and an owner panel, backed by Po
 ### 📺 Reporter in AUREX CHAMPIONSHIP (گزارشگر)
 **Reporter** (menu link in AUREX and button on the Penalty cup page → `/aurex-pen?mode=reporter`) lists the AUREX Penalty Cup matches that are running right now. Pick one and watch it live from 9 camera angles (keys `1`–`9`, `C`, arrows), with automatic goal replays (`R` replay, `M` slow-mo, `Esc` stop, `S` mute). Read-only: a reporter can never influence the match. Details in [docs/AUREX-PENALTY-CUP.md](docs/AUREX-PENALTY-CUP.md).
 
-
-
-## AUREX ELITE CHAMPIONSHIP 2026 update
-
-The project now supports importing the completed six-team group standings snapshot and launching the two-legged top-four semi-finals. See `docs/AUREX-2026-IMPORT.md` and run `npm run seed:aurex-2026` with the deployment database and player credentials supplied through `AUREX_SEED_PLAYERS_JSON`.
