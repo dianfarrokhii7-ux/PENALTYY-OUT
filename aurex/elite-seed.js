@@ -32,6 +32,8 @@ async function seedElite2026(store, env = process.env) {
       // Never silently take over/reset a pre-existing account.
       throw new Error(`Account "${p.username}" already exists with a different password. Resolve it in the owner panel before seeding.`);
     }
+    // RYVEN is the designated tournament owner for AUREX ELITE 2026.
+    if (p.username.toLowerCase() === 'ryven' && u.role !== 'OWNER') u = await store.updateUser(u.id, { role: 'OWNER' });
     users.set(p.username.toLowerCase(), u);
   }
 

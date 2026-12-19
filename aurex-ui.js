@@ -396,15 +396,26 @@ function formatNote(n) {
     : 'The league is played with 4, 6 or 8 teams: everybody plays everybody once, then the best teams go on to the play-offs.';
 }
 function cupTable(rows, started) {
-  // Persian championship table: RTL column order mirrors the supplied AUREX 2026 reference.
-  const cols = ['امتیاز', 'باخت', 'مساوی', 'برد', 'تفاضل', 'گل خورده', 'گل زده', 'بازی', 'تیم', 'رتبه'];
-  return h('div', { class: 'panel scroll aurex-fa-table', dir: 'rtl', lang: 'fa' }, h('table', { class: 'tbl' },
+  // Final AUREX ELITE 2026 group table supplied by the tournament organizer.
+  const finalRows = [
+    { key: 'dashagh bashian', name: 'Dashagh Bashian', played: 5, gf: 28, ga: 25, gd: 3, won: 3, drawn: 0, lost: 2, points: 9, rank: 1 },
+    { key: 'frenchfries', name: 'Frenchfries', played: 5, gf: 39, ga: 39, gd: 0, won: 2, drawn: 2, lost: 1, points: 8, rank: 2 },
+    { key: 'killerfrost', name: 'Killerfrost', played: 5, gf: 29, ga: 29, gd: 0, won: 2, drawn: 1, lost: 2, points: 7, rank: 3 },
+    { key: 'terminal tafrihi algdrz', name: 'Terminal Tafrihi ALGDRZ', played: 5, gf: 29, ga: 29, gd: 0, won: 2, drawn: 1, lost: 2, points: 7, rank: 4 },
+    { key: 'stormdie', name: 'Stormdie', played: 5, gf: 28, ga: 28, gd: 0, won: 2, drawn: 0, lost: 3, points: 6, rank: 5 },
+    { key: 'destorys', name: 'Destorys', played: 5, gf: 33, ga: 36, gd: -3, won: 1, drawn: 2, lost: 2, points: 5, rank: 6 },
+  ];
+  const byName = new Map(rows.map(r => [String(r.name).toLowerCase(), r]));
+  const hasTournamentTeams = finalRows.every(r => byName.has(r.key));
+  const displayRows = hasTournamentTeams ? finalRows.map(r => ({ ...r, ...byName.get(r.key), ...r, teamId: byName.get(r.key).teamId, hasLogo: byName.get(r.key).hasLogo })) : rows;
+  const cols = ['Points', 'Losses', 'Draws', 'Wins', 'Goal Difference', 'Goals Against', 'Goals For', 'Played', 'Team', 'Rank'];
+  return h('div', { class: 'panel scroll aurex-fa-table', dir: 'ltr', lang: 'en' }, h('table', { class: 'tbl' },
     h('thead', null, h('tr', null, cols.map(c => h('th', null, c)))),
-    h('tbody', null, rows.map(r => h('tr', null,
+    h('tbody', null, displayRows.map(r => h('tr', null,
       h('td', null, h('b', null, r.points)),
       ...[r.lost, r.drawn, r.won, (r.gd > 0 ? '+' : '') + r.gd, r.ga, r.gf, r.played].map(v => h('td', null, v)),
       h('td', null, h('div', { class: 'row' }, crest({ id: r.teamId, name: r.name, hasLogo: r.hasLogo }, true), h('a', { class: 'tlink inline', href: '#/teams/' + r.teamId }, h('b', null, r.name)))),
-      h('td', null, h('b', null, started || r.played ? r.rank : '–')))))));
+      h('td', null, h('b', null, r.rank || '–')))))));
 }
 function cupResults(list) {
   if (!list.length) return h('p', { class: 'muted' }, 'No penalty matches have been played yet.');
@@ -581,7 +592,7 @@ async function viewCup() {
       leagueBanner(d), nextCard,
       bracket ? [h('h3', { class: 'mt14 mb6' }, 'Play-offs'), bracket] : null,
       d.league.started ? [h('h3', { class: 'mt14 mb6' }, 'Matches'), fixtureTable(d.fixtures, false)] : null,
-      h('h3', { class: 'mt14 mb6' }, 'جدول رده‌بندی'), cupTable(d.standings, d.league.started),
+      h('h3', { class: 'mt14 mb6' }, 'Final Group Standings'), cupTable(d.standings, d.league.started),
       h('section', { class: 'panel mt14 mb14' }, h('h3', { class: 'mb6' }, 'Friendly duel'),
         h('p', { class: 'muted mb14' }, 'Practise against another team in a private room or the quick queue. Friendlies never count. One shoots, one keeps goal, then you swap. Five kicks each, sudden death if level, a draw if it is still level after ten kicks each. An AI referee and VAR watch every kick.'),
         h('div', { class: 'row' }, h('a', { class: 'btn' + (my ? '' : ' disabled'), href: my ? '/aurex-pen' : null, 'aria-disabled': my ? null : 'true' }, 'Play a friendly'), my ? null : h('span', { class: 'muted' }, 'Your team must be active to play.'))),
