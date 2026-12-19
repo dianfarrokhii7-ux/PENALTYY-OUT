@@ -43,6 +43,7 @@ function mount(app, env = process.env) {
       const logos = await ES.applyEliteLogos(store);
       const fin = await ES.finalizeEliteGroupStage(store);
       console.log(`[aurex] Elite 2026: ${logos} team logos applied; group stage ${fin.skipped ? 'not changed (' + fin.reason + ')' : 'finished, semi-finals drawn'}.`);
+      for (const r of await ES.seedBuiltinPlayers(store)) console.log(`[aurex] built-in player ${r.username}: ${r.skipped ? 'not changed (' + r.skipped + ')' : 'ready (new: ' + r.createdUsers + ', added to team: ' + r.addedMembers + ')'}.`);
     } catch (e) {
       // A bad seed configuration must not take an otherwise healthy AUREX service offline.
       console.error('[aurex] Elite 2026 seed failed:', e.message);

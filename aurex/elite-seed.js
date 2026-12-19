@@ -16,7 +16,7 @@ async function seedElite2026(store, env = process.env) {
   }
   if (cfg.players.length > 30 || cfg.teams.length > 12) throw new Error('AUREX Elite seed is larger than allowed.');
   const users = new Map();
-  let createdUsers = 0, createdTeams = 0;
+  let createdUsers = 0, createdTeams = 0, addedMembers = 0;
   for (const p of cfg.players) {
     if (!p || typeof p.username !== 'string' || !/^[A-Za-z0-9_]{3,20}$/.test(p.username) ||
         typeof p.password !== 'string' || p.password.length < 1 || p.password.length > 128) {
@@ -68,9 +68,20 @@ async function seedElite2026(store, env = process.env) {
       });
       createdTeams++;
     }
-    if (team.status !== desiredStatus) team = await store.updateTeam(team.id, { status: desiredStatus });
+    // Once the league is running, a re-run of the seed must never demote a team that is already in it.
+    const L = await store.getPenLeague();
+    if (!L.started && team.status !== desiredStatus) team = await store.updateTeam(team.id, { status: desiredStatus });
+    // Players listed for an EXISTING team are added to it (e.g. a new player for an eliminated team).
+    const have = new Set((team.members || []).map(m => m.userId));
+    for (const u of members) {
+      if (have.has(u.id)) continue;
+      const r = await store.addTeamMember(team.id, u.id);
+      if (r.kind === 'BUSY') throw new Error(`Player "${u.username}" is already in another team and cannot join "${t.name}".`);
+      if (r.kind === 'FULL') throw new Error(`Team "${t.name}" already has two players.`);
+      if (r.kind === 'OK') { addedMembers++; if (!team.members || !team.members.length) team = await store.updateTeam(team.id, { captainId: u.id }); }
+    }
   }
-  return { skipped: false, createdUsers, createdTeams };
+  return { skipped: false, createdUsers, createdTeams, addedMembers };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -143,4 +154,20 @@ async function finalizeEliteGroupStage(store) {
   return { skipped: false };
 }
 
-module.exports = { seedElite2026, ELITE_TABLE, applyEliteTable, applyEliteLogos, finalizeEliteGroupStage };
+// Accounts the owner asked to have built in (created at every start-up if missing; an existing account is never changed).
+const BUILTIN_PLAYERS = [
+  { username: 'Raman', password: 'raman13', team: 'STORMDIE' }
+];
+async function seedBuiltinPlayers(store, list = BUILTIN_PLAYERS) {
+  const teams = await store.listTeams(), out = [];
+  for (const p of list) {
+    if (!teams.some(t => t.name.toLowerCase() === p.team.toLowerCase())) { out.push({ username: p.username, skipped: 'team missing' }); continue; }
+    try {
+      const r = await seedElite2026(store, { AUREX_ELITE_2026_SEED_JSON: JSON.stringify({ players: [{ username: p.username, password: p.password }], teams: [{ name: p.team, players: [p.username] }] }) });
+      out.push({ username: p.username, ...r });
+    } catch (e) { out.push({ username: p.username, skipped: e.message }); }
+  }
+  return out;
+}
+
+module.exports = { seedBuiltinPlayers, BUILTIN_PLAYERS, seedElite2026, ELITE_TABLE, applyEliteTable, applyEliteLogos, finalizeEliteGroupStage };

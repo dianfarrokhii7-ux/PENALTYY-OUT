@@ -38,3 +38,11 @@ The bootstrap creates accounts and team records only. It does not invent or impo
 
 ## Player account policy
 Player accounts are created server-side; passwords are never placed in browser JavaScript or committed source files. Players should change weak or shared passwords after first login.
+
+## Adding a player to an existing team (e.g. Raman → STORMDIE)
+Set `AUREX_ELITE_2026_SEED_JSON` on Render to the JSON below (no other passwords are needed), redeploy, then remove the variable again:
+```json
+{"players":[{"username":"Raman","password":"<the password>"}],
+ "teams":[{"name":"STORMDIE","players":["Raman"]}]}
+```
+Do not add `"qualified": false` for a team that is already in the running league. STORMDIE is out of the knock-out, so its players can only play friendlies; league and play-off matches exist only as announced fixtures.

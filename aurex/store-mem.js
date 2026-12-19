@@ -84,6 +84,13 @@ function create() {
     async nextTeamNumber() { return ++S.seq; },
     async getMeta(key) { return META.has(key) ? META.get(key) : null; },
     async setMeta(key, value) { META.set(key, String(value)); },
+    async addTeamMember(teamId, userId) {
+      if (S.members.some(m => m.teamId === teamId && m.userId === userId && m.active)) return { kind: 'EXISTS' };
+      if (S.members.some(m => m.userId === userId && m.active)) return { kind: 'BUSY' };
+      const used = S.members.filter(m => m.teamId === teamId && m.active).map(m => m.slot), slot = [1, 2].find(x => !used.includes(x));
+      if (!slot) return { kind: 'FULL' };
+      S.members.push({ teamId, userId, slot, active: true }); return { kind: 'OK' };
+    },
     async setTeamLogo(teamId, logo) { const t = S.teams.find(x => x.id === teamId); if (t) t.logo = logo ? { mime: logo.mime, data: Buffer.from(logo.data) } : null; },
     async getLogo(teamId) { const t = S.teams.find(x => x.id === teamId); return t && t.logo ? { mime: t.logo.mime, data: Buffer.from(t.logo.data) } : null; },
     // ---- AUREX penalty cup
