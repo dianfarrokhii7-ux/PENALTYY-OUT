@@ -196,13 +196,34 @@ a.tlink.inline{display:inline-flex;align-items:center;gap:8px}a.tlink.inline:hov
 @media(max-width:520px){.profile-hero{flex-direction:column;text-align:center}.profile-hero .row{justify-content:center}.statgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 
-/* AUREX ELITE CHAMPIONSHIP 2026 – Persian standings */
-.aurex-fa-table { direction: rtl; }
-.aurex-fa-table table { direction: rtl; min-width: 760px; }
-.aurex-fa-table th,
-.aurex-fa-table td { text-align: center; white-space: nowrap; }
-.aurex-fa-table th { font-family: Tahoma, Arial, sans-serif; }
-.aurex-fa-table td:nth-last-child(2) { text-align: right; min-width: 170px; }
-.aurex-fa-table .row { flex-direction: row; justify-content: flex-start; }
 
 .fa-crest{width:48px;height:48px;object-fit:contain;border-radius:50%;background:#010920;border:1px solid var(--line2)}
+
+/* ---- professional football league table */
+.lg{border-radius:14px;overflow:hidden;border:1px solid var(--line2);background:linear-gradient(180deg,rgba(14,29,74,.85),rgba(5,11,30,.95));box-shadow:0 14px 40px rgba(0,0,0,.4)}
+.lg-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:14px 18px;background:linear-gradient(90deg,#15297a,#2d6bff);font-family:var(--head)}
+.lg-head b{font-size:20px;letter-spacing:.08em}.lg-head span{font-size:13px;letter-spacing:.12em;text-transform:uppercase;opacity:.85}
+.lg-scroll{overflow-x:auto}
+.lg-table{width:100%;border-collapse:separate;border-spacing:0;min-width:620px;font-variant-numeric:tabular-nums}
+.lg-table th{position:sticky;top:0;padding:10px 8px;font:700 13px var(--head);letter-spacing:.1em;color:var(--silver2);text-align:center;background:rgba(0,0,0,.25);border-bottom:1px solid var(--line2)}
+.lg-table td{padding:10px 8px;text-align:center;font-size:16px;border-bottom:1px solid var(--line)}
+.lg-table .lg-left{text-align:left}
+.lg-table tbody tr:last-child td{border-bottom:0}
+.lg-table tbody tr:hover td{background:rgba(91,149,255,.09)}
+.lg-table td:first-child{border-left:4px solid transparent}
+.lg-qual td:first-child{border-left-color:var(--good)}.lg-out td:first-child{border-left-color:var(--bad)}
+.lg-first td{background:linear-gradient(90deg,rgba(232,184,74,.16),transparent 70%)}
+.lg-first td:first-child{border-left-color:var(--gold)}
+.lg-pos{width:54px}
+.lg-badge{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;font:800 15px var(--head);background:rgba(255,255,255,.08);border:1px solid var(--line2)}
+.lg-first .lg-badge{background:rgba(232,184,74,.2);border-color:var(--gold);font-size:16px}
+.lg-team{display:flex;align-items:center;gap:12px;min-width:200px}
+.lg-crest{width:48px;height:48px;flex:none;border-radius:50%;object-fit:contain;background:#010920;border:1px solid var(--line2);box-shadow:0 0 14px rgba(0,0,0,.4)}
+.lg-names{display:flex;flex-direction:column;gap:1px;min-width:0}
+.lg-en{font-weight:700;font-size:16px;color:var(--white);text-decoration:none}a.lg-en:hover{text-decoration:underline}
+.lg-fa{font-size:13px;color:var(--silver2);font-family:Tahoma,Arial,sans-serif}
+.lg-up{color:var(--good);font-weight:700}.lg-down{color:var(--bad);font-weight:700}
+.lg-pts{display:inline-block;min-width:38px;padding:4px 10px;border-radius:99px;font:800 17px var(--head);color:#04112e;background:linear-gradient(180deg,#ffe08a,#e8b84a)}
+.lg-legend{display:flex;flex-wrap:wrap;gap:8px 18px;padding:12px 18px;font-size:13px;color:var(--silver);border-top:1px solid var(--line2);background:rgba(0,0,0,.2)}
+.lg-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}.lg-dot.q{background:var(--good)}.lg-dot.o{background:var(--bad)}
+@media (max-width:560px){.lg-table td,.lg-table th{padding:8px 5px}.lg-crest{width:38px;height:38px}.lg-team{min-width:150px}.lg-table td:nth-child(2){position:sticky;left:0;background:#0a1638;z-index:1}}

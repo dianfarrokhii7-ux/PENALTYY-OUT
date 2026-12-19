@@ -58,8 +58,10 @@ function createApi({ store, env = process.env }) {
   R('GET', '/my-club', { auth: true }, async c => ({ json: { mine: await core.myFootballClub(c.user) } }));
   // --- penalty cup (public table; the owner starts the league)
   R('GET', '/pen/cup', { auth: 'optional' }, async c => ({ json: await core.penCup(c.user) }));
+  R('GET', '/theme', {}, async () => ({ json: { theme: await core.getTheme() } }));
   // --- owner panel (every route re-checks the OWNER role on the server)
   const A = { auth: true, owner: true };
+  R('POST', '/admin/theme', A, async c => ({ json: await core.admin.setTheme(c.user, c.body) }));
   R('GET', '/admin/teams', A, async c => ({ json: { teams: await core.admin.listTeams(c.user, c.query.get('status')) } }));
   R('GET', `/admin/teams/${ID}`, A, async c => ({ json: { team: await core.admin.getTeam(c.user, +c.params.id) } }));
   R('POST', `/admin/teams/${ID}/approve`, A, async c => ({ json: { team: await core.admin.approve(c.user, +c.params.id, c.body) } }));

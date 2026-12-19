@@ -308,13 +308,14 @@ async function viewAdmin(sub) {
   if (!S.me || S.me.role !== 'OWNER') return shell('admin', h('div', { class: 'banner bad' }, 'This area is for the tournament owner.'));
   ADMIN.tab = sub || 'teams';
   const tab = (key, label, off) => h('button', { class: 'tab', role: 'tab', disabled: !!off, title: off ? 'Arrives with the match phase' : null, 'aria-selected': String(ADMIN.tab === key), onclick: () => go('#/admin' + (key === 'teams' ? '' : '/' + key)) }, label);
-  const tabs = h('div', { class: 'tabs', role: 'tablist' }, tab('teams', 'Teams'), tab('players', 'Players'), tab('clubs', 'Club selection'), tab('league', 'Penalty league'), tab('audit', 'Activity log'), tab('m', 'Matches', true), tab('s', 'Seasons', true), tab('t', 'Tournament', true));
+  const tabs = h('div', { class: 'tabs', role: 'tablist' }, tab('teams', 'Teams'), tab('players', 'Players'), tab('clubs', 'Club selection'), tab('league', 'Penalty league'), tab('theme', 'Theme 🎄'), tab('audit', 'Activity log'), tab('m', 'Matches', true), tab('s', 'Seasons', true), tab('t', 'Tournament', true));
   const body = h('div', null, h('p', { class: 'muted' }, 'Loading…'));
   shell('admin', h('h2', null, 'Owner panel'), tabs, body);
   try {
     if (ADMIN.tab === 'teams') await adminTeams(body);
     else if (ADMIN.tab === 'players') await adminPlayers(body);
     else if (ADMIN.tab === 'league') await adminLeague(body);
+    else if (ADMIN.tab === 'theme') await adminTheme(body);
     else await adminAudit(body);
   } catch (e) { body.replaceChildren(h('div', { class: 'banner bad' }, e.message)); }
 }
@@ -377,6 +378,17 @@ async function adminPlayers(body) {
           : h('button', { class: 'btn sm', onclick: () => run(api('POST', `/admin/players/${p.id}/unsuspend`, {}), 'Account restored', reload) }, 'Unsuspend')),
         p.status === 'active' ? h('button', { class: 'btn sm', onclick: async () => { const to = p.role === 'OWNER' ? 'PLAYER' : 'OWNER'; const v = await ask({ title: `Make ${p.username} ${to === 'OWNER' ? 'an owner' : 'a player'}`, text: 'Confirm with your own password.', fields: [{ name: 'password', label: 'Your password', type: 'password', max: 128 }], confirm: 'Change role' }); if (v) run(api('POST', `/admin/players/${p.id}/role`, { role: to, password: v.password }), 'Role updated', reload); } }, p.role === 'OWNER' ? 'Make player' : 'Make owner') : null])))))));
 }
+async function adminTheme(body) {
+  const cur = (await api('GET', '/theme')).theme;
+  const opts = [['christmas', 'Christmas 🎄', 'Snowfall, festive green-and-red colours and a lights garland on the top bar.'], ['classic', 'Simple', 'The clean blue AUREX look, with no decorations.']];
+  const draw = active => body.replaceChildren(h('section', { class: 'panel' },
+    h('h3', { class: 'mb6' }, 'Site theme'), h('p', { class: 'muted' }, 'Pick how the whole AUREX site looks for every visitor. The change is live right away; open pages pick it up on their next load.'),
+    h('div', { class: 'theme-grid' }, opts.map(([key, title, text]) => h('button', { class: 'theme-opt', type: 'button', 'aria-pressed': String(active === key), onclick: async () => {
+      if (key === active) return;
+      try { await api('POST', '/admin/theme', { theme: key }); if (window.AurexTheme) window.AurexTheme.set(key); toast(key === 'christmas' ? 'Christmas theme is on 🎄' : 'Simple theme is on'); draw(key); } catch (e) { toast(e.message, true); }
+    } }, h('div', { class: 'theme-sw ' + key }), h('b', null, title), h('span', { class: 'muted small' }, text), active === key ? h('span', { class: 'chip active' }, 'Active') : null)))));
+  draw(cur);
+}
 async function adminAudit(body) {
   const { entries } = await api('GET', '/admin/audit');
   body.replaceChildren(h('div', { class: 'panel scroll' }, entries.length ? h('table', { class: 'tbl' }, h('thead', null, h('tr', null, ['When', 'Owner', 'Action', 'Target', 'Details'].map(x => h('th', null, x)))),
@@ -393,10 +405,10 @@ const toLocalInput = iso => { if (!iso) return ''; const d = new Date(iso), p = 
 const fromLocalInput = v => (v ? new Date(v).toISOString() : null);
 function formatNote(n) {
   return n === 4 ? '4 teams: everybody plays everybody once. The team on top of the table is the champion.'
-    : n === 6 ? '6 teams: everybody plays everybody once. The top 3 go through: 2nd and 3rd play the semi-final, the winner meets the 1st-placed team in the final.'
-    : n === 8 ? '8 teams: everybody plays everybody once. The top 4 go through: 1st v 4th and 2nd v 3rd in the semi-finals, the winners meet in the final.'
+    : n === 6 || n === 8 ? `${n} teams: everybody plays everybody once. The top 4 go through to two-legged semi-finals (1st v 4th, 2nd v 3rd), then a two-legged final and 3rd-place tie. Aggregate goals decide each tie.`
     : 'The league is played with 4, 6 or 8 teams: everybody plays everybody once, then the best teams go on to the play-offs.';
 }
+const FA_NAMES = { 'dashagh bashian': 'داشاق باشیان', 'frenchfries': 'فرنچ فرایز', 'killerfrost': 'کیلر فراست', 'terminal tafrihi algdrz': 'ترمینال تفریحی الیگودرز', 'stormdie': 'طوفان مرگ', 'destorys': 'نابودگرها' };
 function cupTable(rows, started) {
   // Final AUREX ELITE 2026 group table supplied by the tournament organizer.
   const finalRows = [
@@ -409,15 +421,28 @@ function cupTable(rows, started) {
   ];
   const byName = new Map(rows.map(r => [String(r.name).toLowerCase(), r]));
   const displayRows = finalRows.map(r => { const t = byName.get(r.key) || {}; return { ...r, teamId: t.teamId }; });
-  const tableCrest = r => h('img', { class: 'crest sm fa-crest', alt: r.name + ' logo', src: r.logo });
-  const cols = ['Points', 'Losses', 'Draws', 'Wins', 'Goal Difference', 'Goals Against', 'Goals For', 'Played', 'Team', 'Rank'];
-  return h('div', { class: 'panel scroll aurex-fa-table', dir: 'ltr', lang: 'en' }, h('table', { class: 'tbl' },
-    h('thead', null, h('tr', null, cols.map(c => h('th', null, c)))),
-    h('tbody', null, displayRows.map(r => h('tr', null,
-      h('td', null, h('b', null, r.points)),
-      ...[r.lost, r.drawn, r.won, (r.gd > 0 ? '+' : '') + r.gd, r.ga, r.gf, r.played].map(v => h('td', null, v)),
-      h('td', null, h('div', { class: 'row' }, tableCrest(r), r.teamId ? h('a', { class: 'tlink inline', href: '#/teams/' + r.teamId }, h('b', null, r.name)) : h('b', null, r.name))),
-      h('td', null, h('b', null, r.rank || '–')))))));
+  const cols = [['#', 'Position'], ['', ''], ['P', 'Played'], ['W', 'Won'], ['D', 'Drawn'], ['L', 'Lost'], ['GF', 'Goals for'], ['GA', 'Goals against'], ['GD', 'Goal difference'], ['Pts', 'Points']];
+  const zone = rk => (rk <= 4 ? 'qual' : 'out');
+  const crestImg = r => h('img', { class: 'lg-crest', alt: r.name + ' logo', src: r.logo });
+  const nameCell = r => h('div', { class: 'lg-team' }, crestImg(r),
+    h('div', { class: 'lg-names' }, r.teamId ? h('a', { class: 'tlink lg-en', href: '#/teams/' + r.teamId }, r.name) : h('b', { class: 'lg-en' }, r.name),
+      h('span', { class: 'lg-fa', dir: 'rtl', lang: 'fa' }, FA_NAMES[r.key] || '')));
+  const gdTxt = v => (v > 0 ? '+' : '') + v;
+  return h('div', { class: 'lg' },
+    h('div', { class: 'lg-head' }, h('b', null, 'AUREX ELITE 2026'), h('span', null, 'Group stage · final table')),
+    h('div', { class: 'lg-scroll' }, h('table', { class: 'lg-table' },
+      h('thead', null, h('tr', null, cols.map(([c, t], i) => h('th', { title: t, scope: 'col', class: i === 1 ? 'lg-left' : '' }, i === 1 ? 'Team' : c)))),
+      h('tbody', null, displayRows.map(r => h('tr', { class: 'lg-' + zone(r.rank) + (r.rank === 1 ? ' lg-first' : '') },
+        h('td', { class: 'lg-pos' }, h('span', { class: 'lg-badge' }, r.rank === 1 ? '👑' : String(r.rank))),
+        h('td', { class: 'lg-left' }, nameCell(r)),
+        h('td', null, r.played), h('td', null, r.won), h('td', null, r.drawn), h('td', null, r.lost),
+        h('td', null, r.gf), h('td', null, r.ga),
+        h('td', { class: r.gd > 0 ? 'lg-up' : r.gd < 0 ? 'lg-down' : '' }, gdTxt(r.gd)),
+        h('td', null, h('span', { class: 'lg-pts' }, r.points))))))),
+    h('div', { class: 'lg-legend' },
+      h('span', null, h('i', { class: 'lg-dot q' }), 'Top 4 · two-legged semi-finals (1st v 4th, 2nd v 3rd)'),
+      h('span', null, h('i', { class: 'lg-dot o' }), 'Eliminated'),
+      h('span', { class: 'muted' }, 'Win 3 · Draw 1 · Loss 0 — ranked by points, goal difference, goals scored')));
 }
 function cupResults(list) {
   if (!list.length) return h('p', { class: 'muted' }, 'No penalty matches have been played yet.');

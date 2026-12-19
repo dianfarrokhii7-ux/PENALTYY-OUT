@@ -318,7 +318,16 @@ function createCore({ store, env = process.env }) {
   // ---------- owner panel ----------
   async function mustTeam(id) { const t = await store.getTeamById(id); if (!t) throw err(404, 'TEAM_NOT_FOUND', 'Team not found.'); return t; }
   const bad = (t, what) => err(409, 'BAD_STATE', `Cannot ${what}: team is ${t.status}.`);
+  const THEMES = ['christmas', 'classic'];
+  const getTheme = async () => { const v = await store.getMeta('site_theme'); return THEMES.includes(v) ? v : 'christmas'; };
   const admin = {
+    async setTheme(actor, b) {
+      assertOwner(actor);
+      const theme = b && typeof b.theme === 'string' ? b.theme : '';
+      if (!THEMES.includes(theme)) throw err(400, 'INVALID_THEME', 'Choose the Christmas or the Simple theme.', { field: 'theme' });
+      await store.setMeta('site_theme', theme); await audit(actor, 'site.theme', 'site', 1, { theme });
+      return { ok: true, theme };
+    },
     async listTeams(actor, status) { assertOwner(actor); return (await store.listTeams({ status: status || undefined })).map(t => teamView(t, { secret: true })); },
     async getTeam(actor, id) { assertOwner(actor); return teamView(await mustTeam(id), { secret: true }); },
     async approve(actor, id, b) {
@@ -475,6 +484,6 @@ function createCore({ store, env = process.env }) {
     async listAudit(actor) { assertOwner(actor); return store.listAudit(150); },
   };
 
-  return { authenticate, register, login, logout, me, changePassword, recover, bootstrapOwner, registerTeam, publicTeams, teamLogo, setCaptainByTeam, footballClubs, selectFootballClub, myFootballClub, penCup, teamProfile, penAdvance, admin, limiter, purge: () => store.purgeExpiredSessions() };
+  return { getTheme, authenticate, register, login, logout, me, changePassword, recover, bootstrapOwner, registerTeam, publicTeams, teamLogo, setCaptainByTeam, footballClubs, selectFootballClub, myFootballClub, penCup, teamProfile, penAdvance, admin, limiter, purge: () => store.purgeExpiredSessions() };
 }
 module.exports = { createCore, publicUser, teamView };

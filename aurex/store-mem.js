@@ -4,6 +4,7 @@ const clone = o => (o == null ? o : JSON.parse(JSON.stringify(o)));
 const dupErr = code => Object.assign(new Error(code), { code });
 
 function create() {
+  const META = new Map();
   const S = { users: [], sessions: new Map(), teams: [], members: [], audit: [], owner: false, seq: 0, uid: 0, tid: 0, aid: 0, penLeague: { startedAt: null, startedBy: null, phase: 'idle', teams: null, champion: null }, penMatches: [], penFixtures: [], fid: 0 };
   const userOut = u => (u ? { id: u.id, username: u.username, role: u.role, status: u.status, createdAt: u.createdAt, passHash: u.passHash, recoveryHash: u.recoveryHash } : null);
   const memberRows = tid => S.members.filter(m => m.teamId === tid).sort((a, b) => a.slot - b.slot)
@@ -81,6 +82,8 @@ function create() {
     },
     async releaseMembers(teamId) { S.members.filter(m => m.teamId === teamId).forEach(m => { m.active = false; }); },
     async nextTeamNumber() { return ++S.seq; },
+    async getMeta(key) { return META.has(key) ? META.get(key) : null; },
+    async setMeta(key, value) { META.set(key, String(value)); },
     async setTeamLogo(teamId, logo) { const t = S.teams.find(x => x.id === teamId); if (t) t.logo = logo ? { mime: logo.mime, data: Buffer.from(logo.data) } : null; },
     async getLogo(teamId) { const t = S.teams.find(x => x.id === teamId); return t && t.logo ? { mime: t.logo.mime, data: Buffer.from(t.logo.data) } : null; },
     // ---- AUREX penalty cup

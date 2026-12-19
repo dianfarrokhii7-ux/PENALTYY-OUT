@@ -22,6 +22,7 @@ function mount(app, env = process.env) {
   const asset = (route, file, type) => app.get(route, (_req, res) => { res.type(type).set({ 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' }); res.sendFile(path.join(__dirname, '..', file)); });
   asset('/aurex-pen.js', 'aurex-pen.js', 'application/javascript'); asset('/aurex-pen.css', 'aurex-pen.css', 'text/css');
   asset('/aurex-scoreboard.webp', 'aurex-scoreboard.webp', 'image/webp');
+  asset('/aurex-xmas.css', 'aurex-xmas.css', 'text/css'); asset('/aurex-theme.js', 'aurex-theme.js', 'application/javascript');
   asset('/aurex-share.js', 'aurex-share.js', 'application/javascript');
   asset('/aurex-ceremony.js', 'aurex-ceremony.js', 'application/javascript');
   asset('/aurex-fp-intro.js', 'aurex-fp-intro.js', 'application/javascript');

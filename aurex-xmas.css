@@ -1,0 +1,75 @@
+/* AUREX Christmas theme — every rule is scoped to html[data-theme=christmas]; the classic theme is untouched. */
+html[data-theme=christmas]{
+  --n950:#06120d;--n900:#0a1c14;--n850:#0e2519;--n800:#133021;--n700:#1d4a31;
+  --silver:#e6ecdf;--silver2:#a9bdae;--white:#fffaf0;
+  --blue:#d62839;--blue2:#ff5d6c;--gold:#f6cf5b;
+  --line:rgba(246,207,91,.18);--line2:rgba(246,207,91,.38);
+  --good:#4be08f;--warn:#ffd166;--bad:#ff7a8a}
+html[data-theme=christmas] body{background:var(--n950)}
+html[data-theme=christmas] body::before{background:
+  radial-gradient(900px 520px at 8% -6%,rgba(214,40,57,.26),transparent 70%),
+  radial-gradient(800px 520px at 100% 0,rgba(47,191,113,.2),transparent 70%),
+  radial-gradient(700px 420px at 50% 112%,rgba(255,255,255,.14),transparent 70%),
+  repeating-linear-gradient(135deg,transparent 0 46px,rgba(255,255,255,.022) 46px 48px)}
+/* falling snow */
+#xsnow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
+/* top bar + twinkling garland */
+html[data-theme=christmas] .top{background:linear-gradient(180deg,rgba(7,22,15,.96),rgba(7,22,15,.88));border-bottom:1px solid var(--line2)}
+html[data-theme=christmas] .top::after{content:"";position:absolute;left:0;right:0;top:100%;height:18px;pointer-events:none;
+  background:
+   radial-gradient(circle at 12px 8px,#ff4d5e 0 4px,transparent 5px) 0 0/48px 18px repeat-x,
+   radial-gradient(circle at 24px 10px,#ffd24a 0 4px,transparent 5px) 0 0/48px 18px repeat-x,
+   radial-gradient(circle at 36px 8px,#4be08f 0 4px,transparent 5px) 0 0/48px 18px repeat-x,
+   radial-gradient(circle at 48px 10px,#59b8ff 0 4px,transparent 5px) 0 0/48px 18px repeat-x;
+  filter:drop-shadow(0 0 5px rgba(255,255,255,.35));animation:xtwinkle 2.4s ease-in-out infinite alternate}
+@keyframes xtwinkle{from{opacity:.55}to{opacity:1}}
+html[data-theme=christmas] .brand::after{content:"🎄";font-size:20px}
+html[data-theme=christmas] .nav a[aria-current=page]{background:rgba(214,40,57,.28);box-shadow:inset 0 -2px 0 var(--gold)}
+/* hero */
+html[data-theme=christmas] .hero img{filter:drop-shadow(0 0 40px rgba(246,207,91,.55)) drop-shadow(0 0 18px rgba(214,40,57,.45))}
+html[data-theme=christmas] .hero h1{background:linear-gradient(180deg,#fff,#ffe9a8 55%,#f6cf5b);-webkit-background-clip:text;background-clip:text;color:transparent}
+html[data-theme=christmas] .hero h1::after{content:" 🎅";-webkit-text-fill-color:initial}
+html[data-theme=christmas] .page>h2:first-child::before{content:"❄ ";color:#bfe6ff}
+html[data-theme=christmas] .page>h2:first-child::after{content:" 🎄"}
+/* surfaces */
+html[data-theme=christmas] .panel{background:linear-gradient(180deg,rgba(19,48,33,.86),rgba(8,24,17,.92));border-color:var(--line2);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+html[data-theme=christmas] .banner{background:rgba(19,48,33,.7)}
+html[data-theme=christmas] .tcard,html[data-theme=christmas] .item{background:rgba(19,48,33,.55)}
+html[data-theme=christmas] .item[aria-pressed=true]{border-color:var(--gold);background:rgba(214,40,57,.2)}
+html[data-theme=christmas] input,html[data-theme=christmas] select{background:rgba(5,16,11,.75)}
+html[data-theme=christmas] .tab[aria-selected=true]{border-color:var(--gold)}
+html[data-theme=christmas] .btn.primary{background:linear-gradient(180deg,#ff5d6c,#c81d31);border-color:#ff8a95;box-shadow:0 0 24px rgba(214,40,57,.45)}
+html[data-theme=christmas] .btn:hover{border-color:var(--gold)}
+html[data-theme=christmas] .chip.code{background:rgba(214,40,57,.2);border-color:var(--blue)}
+html[data-theme=christmas] .crest{box-shadow:0 0 28px rgba(246,207,91,.35)}
+html[data-theme=christmas] dialog.dlg{background:var(--n850)}
+html[data-theme=christmas] .toast{background:var(--n800);border-color:var(--gold)}
+html[data-theme=christmas] .nextcard{background:radial-gradient(520px 220px at 50% 0,rgba(214,40,57,.3),transparent 70%),linear-gradient(180deg,rgba(19,48,33,.85),rgba(8,24,17,.92))}
+html[data-theme=christmas] .nc-cd{text-shadow:0 0 24px rgba(246,207,91,.65)}
+html[data-theme=christmas] a{color:#ff9aa5}
+html[data-theme=christmas] :focus-visible{outline-color:var(--gold)}
+/* snow on the panels' top edge */
+html[data-theme=christmas] .panel{position:relative}
+html[data-theme=christmas] .panel::before{content:"";position:absolute;left:14px;right:14px;top:-1px;height:5px;border-radius:0 0 8px 8px;background:linear-gradient(180deg,#fff,rgba(255,255,255,.55));opacity:.85;pointer-events:none}
+/* league table in Christmas colours */
+html[data-theme=christmas] .lg-head{background:linear-gradient(90deg,#9d1424,#0f5a33)}
+html[data-theme=christmas] .lg-table tbody tr:hover td{background:rgba(246,207,91,.09)}
+html[data-theme=christmas] .lg-pts{background:linear-gradient(180deg,#ff5d6c,#c81d31);color:#fff}
+/* theme picker (owner panel) */
+.theme-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:16px}
+.theme-opt{display:flex;flex-direction:column;gap:10px;text-align:left;padding:16px;border-radius:12px;border:2px solid var(--line);background:rgba(255,255,255,.03);cursor:pointer;color:inherit}
+.theme-opt:hover{border-color:var(--silver)}
+.theme-opt[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 22px rgba(232,184,74,.28)}
+.theme-sw{height:74px;border-radius:8px;border:1px solid var(--line2)}
+.theme-sw.classic{background:linear-gradient(115deg,#040916 0 40%,#0e1d4a 40% 70%,#2d6bff 70%)}
+.theme-sw.christmas{background:linear-gradient(115deg,#06120d 0 36%,#0f5a33 36% 60%,#d62839 60% 82%,#f6cf5b 82%)}
+.theme-opt b{font:700 18px var(--head)}
+html[data-theme=christmas] .lg{background:linear-gradient(180deg,rgba(19,48,33,.92),rgba(5,16,11,.97));border-color:var(--line2)}
+html[data-theme=christmas] .lg-table th{background:rgba(0,0,0,.3);color:#cfe3d3}
+html[data-theme=christmas] .lg-first td{background:linear-gradient(90deg,rgba(246,207,91,.2),transparent 70%)}
+html[data-theme=christmas] .lg-crest{background:#010d08}
+@media (max-width:560px){html[data-theme=christmas] .lg-table td:nth-child(2){background:#0d2318}}
+html[data-theme=christmas] .nav a{color:var(--silver)}
+html[data-theme=christmas] .nav a[aria-current=page]{color:var(--white)}
+html[data-theme=christmas] .brand{color:var(--white)}
+.theme-opt .chip{align-self:flex-start}
