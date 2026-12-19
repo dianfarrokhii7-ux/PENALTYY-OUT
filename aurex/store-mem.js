@@ -81,6 +81,7 @@ function create() {
     },
     async releaseMembers(teamId) { S.members.filter(m => m.teamId === teamId).forEach(m => { m.active = false; }); },
     async nextTeamNumber() { return ++S.seq; },
+    async setTeamLogo(teamId, logo) { const t = S.teams.find(x => x.id === teamId); if (t) t.logo = logo ? { mime: logo.mime, data: Buffer.from(logo.data) } : null; },
     async getLogo(teamId) { const t = S.teams.find(x => x.id === teamId); return t && t.logo ? { mime: t.logo.mime, data: Buffer.from(t.logo.data) } : null; },
     // ---- AUREX penalty cup
     async getPenLeague() { const L = S.penLeague; return { started: !!L.startedAt, startedAt: L.startedAt, startedBy: L.startedBy, phase: L.phase || 'idle', teams: L.teams ? L.teams.slice() : null, champion: L.champion || null }; },

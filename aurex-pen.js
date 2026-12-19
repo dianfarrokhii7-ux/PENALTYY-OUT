@@ -17,7 +17,9 @@ let sock = null, off = 0, me = -1, uid = -1, actorList = [], room = null, player
 let aim = { ax: 0, ay: 0.4, curve: 0 }, charging = false, chargeT0 = 0, power = 0, sent = false, ballAll = [], strikeAt = 0, shotClockTimer = null, timers = [], lastKin = '0,0', runInfo = null, started = false, sbReady = false, myTeam = null;
 const keys = new Set(), srv = () => Date.now() + off, later = (ms, fn) => { const t = setTimeout(fn, Math.max(0, ms)); timers.push(t); return t; };
 const clearLater = () => { timers.forEach(clearTimeout); timers = []; };
-const crest = t => (t && t.hasLogo ? `/api/aurex/teams/${t.id}/logo` : 'aurex-logo-sm.png');
+const ELITE_LOGOS = { 'dashagh bashian': 'dashagh-bashian', 'frenchfries': 'frenchfries', 'killerfrost': 'killerfrost', 'terminal tafrihi algdrz': 'terminal-tafrihi-algdrz', 'stormdie': 'stormdie', 'destorys': 'destorys' };
+const eliteLogo = n => { const k = ELITE_LOGOS[String(n || '').toLowerCase()]; return k ? '/team-logos/' + k + '.png' : null; };
+const crest = t => (t && eliteLogo(t.name)) || (t && t.hasLogo ? `/api/aurex/teams/${t.id}/logo` : 'aurex-logo-sm.png');
 const text = (id, v) => { const e = $(id); if (e) e.textContent = v; };
 const show = (id, on = true) => { const e = $(id); if (e) e.classList.toggle('hide', !on); };
 

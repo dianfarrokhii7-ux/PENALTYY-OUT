@@ -1,7 +1,10 @@
 'use strict';
 // One-time/idempotent owner-provisioned 2026 player/team bootstrap.
 // Credentials are supplied through Render's private Environment settings, never committed.
+const fs = require('fs');
+const path = require('path');
 const C = require('./crypto');
+const Rules = require('./pen-rules');
 
 async function seedElite2026(store, env = process.env) {
   const raw = env.AUREX_ELITE_2026_SEED_JSON;
@@ -69,4 +72,75 @@ async function seedElite2026(store, env = process.env) {
   }
   return { skipped: false, createdUsers, createdTeams };
 }
-module.exports = { seedElite2026 };
+
+// ---------------------------------------------------------------------------------------------
+// AUREX ELITE 2026: official logos, finished group stage and the knock-out draw.
+// The final group table is the one supplied by the tournament organizer (the group matches were
+// played outside this database, so the table is stored as-is instead of inventing 15 scores).
+const ELITE_TABLE = [
+  { key: 'dashagh bashian',         logo: 'dashagh-bashian',         played: 5, won: 3, drawn: 0, lost: 2, gf: 28, ga: 25, points: 9 },
+  { key: 'frenchfries',             logo: 'frenchfries',             played: 5, won: 2, drawn: 2, lost: 1, gf: 39, ga: 39, points: 8 },
+  { key: 'killerfrost',             logo: 'killerfrost',             played: 5, won: 2, drawn: 1, lost: 2, gf: 29, ga: 29, points: 7 },
+  { key: 'terminal tafrihi algdrz', logo: 'terminal-tafrihi-algdrz', played: 5, won: 2, drawn: 1, lost: 2, gf: 29, ga: 29, points: 7 },
+  { key: 'stormdie',                logo: 'stormdie',                played: 5, won: 2, drawn: 0, lost: 3, gf: 28, ga: 28, points: 6 },
+  { key: 'destorys',                logo: 'destorys',                played: 5, won: 1, drawn: 2, lost: 2, gf: 33, ga: 36, points: 5 }
+];
+
+/** If `rows` (computed standings) are exactly the six Elite 2026 teams, returns the official final table; otherwise null. */
+function applyEliteTable(rows) {
+  if (!Array.isArray(rows) || rows.length !== ELITE_TABLE.length) return null;
+  const byKey = new Map(rows.map(r => [String(r.name).toLowerCase(), r]));
+  if (!ELITE_TABLE.every(e => byKey.has(e.key))) return null;
+  return ELITE_TABLE.map((e, i) => {
+    const r = byKey.get(e.key);
+    return { ...r, played: e.played, won: e.won, drawn: e.drawn, lost: e.lost, gf: e.gf, ga: e.ga, gd: e.gf - e.ga, points: e.points, form: [], rank: i + 1 };
+  });
+}
+
+/** Stores the official logo of each Elite team in the database, so it shows everywhere (profile, match, cards, ceremony). */
+async function applyEliteLogos(store, dir = path.join(__dirname, '..', 'team-logos')) {
+  if (typeof store.setTeamLogo !== 'function') return 0;
+  const teams = await store.listTeams();
+  let n = 0;
+  for (const e of ELITE_TABLE) {
+    const t = teams.find(x => x.name.toLowerCase() === e.key);
+    if (!t) continue;
+    let data; try { data = fs.readFileSync(path.join(dir, e.logo + '.png')); } catch (_) { continue; }
+    await store.setTeamLogo(t.id, { mime: 'image/png', data });
+    n++;
+  }
+  return n;
+}
+
+/**
+ * Marks the league as started with the group stage finished and draws the two-legged semi-finals:
+ * 1st v 4th and 2nd v 3rd (home and away). Idempotent; never touches a league that is already running.
+ */
+async function finalizeEliteGroupStage(store) {
+  const teams = await store.listTeams();
+  const found = ELITE_TABLE.map(e => teams.find(t => t.name.toLowerCase() === e.key));
+  if (found.some(t => !t)) return { skipped: true, reason: 'teams missing' };
+  const L = await store.getPenLeague();
+  if (L.started && L.phase !== 'idle') return { skipped: true, reason: 'league already running', phase: L.phase };
+  for (const t of found) if (t.status !== 'active') await store.updateTeam(t.id, { status: 'active' });
+  const owner = await store.getUserByUsername('ryven');
+  const starter = owner ? owner.id : found[0].createdBy;
+  const ids = found.map(t => t.id).sort((a, b) => a - b);
+  const started = await store.startPenLeague(starter, ids);
+  if (started.kind !== 'OK') return { skipped: true, reason: 'could not start' };
+  const ranked = found.map(t => t.id);                       // already in final-table order
+  const addFixture = async (stage, a, b) => {
+    for (let i = 0; i < 25; i++) {
+      const r = await store.createPenFixture({ stage, teamA: a, teamB: b, scheduledAt: null, roomCode: Rules.makeFixtureCode() });
+      if (r.kind !== 'DUP_CODE') return r;
+    }
+    throw new Error('Could not pick a free room code.');
+  };
+  for (const [i, [a, b]] of Rules.semiPairs(ranked).entries()) {
+    await addFixture(`semi${i + 1}a`, a, b); await addFixture(`semi${i + 1}b`, b, a);
+  }
+  await store.setPenLeaguePhase('playoffs', null);
+  return { skipped: false };
+}
+
+module.exports = { seedElite2026, ELITE_TABLE, applyEliteTable, applyEliteLogos, finalizeEliteGroupStage };

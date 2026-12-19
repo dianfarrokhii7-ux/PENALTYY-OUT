@@ -178,6 +178,7 @@ function create(url, env = process.env) {
     },
     async releaseMembers(teamId) { await q('UPDATE team_members SET active = FALSE WHERE team_id = $1', [teamId]); },
     async nextTeamNumber() { return +(await q("UPDATE meta SET value = (value::int + 1)::text WHERE key = 'team_seq' RETURNING value")).rows[0].value; },
+    async setTeamLogo(teamId, logo) { await q('UPDATE teams SET logo_mime = $1, logo_data = $2 WHERE id = $3', [logo ? logo.mime : null, logo ? logo.data : null, teamId]); },
     async getLogo(teamId) {
       const r = await q('SELECT logo_mime, logo_data FROM teams WHERE id = $1 AND logo_data IS NOT NULL', [teamId]);
       return r.rows[0] ? { mime: r.rows[0].logo_mime, data: r.rows[0].logo_data } : null;

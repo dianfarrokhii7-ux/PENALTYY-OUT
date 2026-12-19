@@ -4,6 +4,7 @@ const C = require('./crypto');
 const V = require('./validate');
 const { err } = require('./errors');
 const Rules = require('./pen-rules');
+const Elite = require('./elite-seed');
 const nodeCrypto = require('crypto');
 
 const SESSION_MS = 30 * 24 * 3600 * 1000;
@@ -191,7 +192,8 @@ function createCore({ store, env = process.env }) {
   };
   async function rankLeague(L) {                       // final league ranking of the teams that entered the league
     const teams = await store.listTeams(), byId = new Map(teams.map(t => [t.id, t]));
-    const rows = Rules.computeStandings((L.teams || []).map(id => byId.get(id)).filter(Boolean).map(teamLite), await store.allLeaguePenMatches());
+    const rawRows = Rules.computeStandings((L.teams || []).map(id => byId.get(id)).filter(Boolean).map(teamLite), await store.allLeaguePenMatches());
+    const rows = Elite.applyEliteTable(rawRows) || rawRows;
     return { rows, byId, ranked: rows.map(r => r.teamId), rankOf: new Map(rows.map(r => [r.teamId, r.rank])) };
   }
   async function addFixture(stage, a, b, when) {
@@ -261,7 +263,7 @@ function createCore({ store, env = process.env }) {
     const byId = new Map(teams.map(t => [t.id, t]));
     const entered = league.started && league.teams ? league.teams.map(id => byId.get(id)).filter(Boolean) : null;
     const shown = entered || teams.filter(t => CUP_TEAM_OK.includes(t.status));
-    const standings = Rules.computeStandings(shown.map(teamLite), lm), rankOf = new Map(standings.map(r => [r.teamId, r.rank]));
+    const rawStandings = Rules.computeStandings(shown.map(teamLite), lm), eliteRows = entered ? Elite.applyEliteTable(rawStandings) : null, standings = eliteRows || rawStandings, rankOf = new Map(standings.map(r => [r.teamId, r.rank]));
     let myTeamId = null; if (viewer) { const mt = await store.getActiveTeamForUser(viewer.id); myTeamId = mt ? mt.id : null; }
     const isOwner = !!viewer && viewer.role === 'OWNER', nowMs = Date.now();
     const fxView = fixtures.map(f => {
@@ -274,7 +276,7 @@ function createCore({ store, env = process.env }) {
     }).sort((x, y) => Rules.STAGES.indexOf(x.stage) - Rules.STAGES.indexOf(y.stage) || (x.scheduledAt ? +new Date(x.scheduledAt) : Infinity) - (y.scheduledAt ? +new Date(y.scheduledAt) : Infinity) || x.id - y.id);
     const n = entered ? entered.length : 0, lf = fixtures.filter(f => f.stage === 'league');
     return { league: { started: league.started, startedAt: league.startedAt, phase: league.phase, teamCount: n, champion: league.champion ? teamLite(byId.get(league.champion)) : null }, teams: shown.map(teamLite), standings, fixtures: fxView, serverNow: new Date(nowMs).toISOString(),
-      progress: { leagueTotal: n ? Rules.leagueMatchCount(n) : 0, leagueAnnounced: lf.length, leaguePlayed: lf.filter(f => f.matchId).length },
+      progress: eliteRows ? { leagueTotal: 15, leagueAnnounced: 15, leaguePlayed: 15 } : { leagueTotal: n ? Rules.leagueMatchCount(n) : 0, leagueAnnounced: lf.length, leaguePlayed: lf.filter(f => f.matchId).length },
       recent: recent.map(m => ({ id: m.id, teamA: m.teamAName, teamB: m.teamBName, teamAId: m.teamA, teamBId: m.teamB, playerA: m.playerAName, playerB: m.playerBName, goalsA: m.goalsA, goalsB: m.goalsB, result: m.result, reason: m.reason, league: !!m.league, stage: m.stage || (m.league ? 'league' : 'friendly'), varCount: m.varCount || 0, finishedAt: m.finishedAt })) };
   }
 
@@ -288,7 +290,7 @@ function createCore({ store, env = process.env }) {
     const byId = new Map(teams.map(x => [x.id, x]));
     const entered = league.started && league.teams ? league.teams.map(x => byId.get(x)).filter(Boolean) : null;
     const shown = entered || teams.filter(x => CUP_TEAM_OK.includes(x.status));
-    const standings = Rules.computeStandings(shown.map(teamLite), lm), row = standings.find(r => r.teamId === t.id) || null;
+    const rawStandings = Rules.computeStandings(shown.map(teamLite), lm), standings = (entered && Elite.applyEliteTable(rawStandings)) || rawStandings, row = standings.find(r => r.teamId === t.id) || null;
     const mine = all.filter(m => m.teamA === t.id || m.teamB === t.id);                     // newest first
     const side = m => (m.teamA === t.id ? { gf: m.goalsA, ga: m.goalsB, opp: m.teamB, oppName: m.teamBName, me: m.playerAName, them: m.playerBName, won: m.result === 'A' } : { gf: m.goalsB, ga: m.goalsA, opp: m.teamA, oppName: m.teamAName, me: m.playerBName, them: m.playerAName, won: m.result === 'B' });
     const overall = { played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, friendlies: 0 };

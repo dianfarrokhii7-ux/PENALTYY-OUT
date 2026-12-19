@@ -31,8 +31,10 @@ function toast(msg, bad) {
   const t = h('div', { class: 'toast' + (bad ? ' bad' : ''), role: 'status' }, msg); document.body.append(t);
   clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 4200);
 }
-const logoUrl = t => `/api/aurex/teams/${t.id}/logo`;
-const crest = (t, small) => h('img', { class: 'crest' + (small ? ' sm' : ''), alt: t.hasLogo ? t.name + ' logo' : '', src: t.hasLogo ? logoUrl(t) : 'aurex-logo-sm.png' });
+const ELITE_LOGOS = { 'dashagh bashian': 'dashagh-bashian', 'frenchfries': 'frenchfries', 'killerfrost': 'killerfrost', 'terminal tafrihi algdrz': 'terminal-tafrihi-algdrz', 'stormdie': 'stormdie', 'destorys': 'destorys' };
+const eliteLogo = n => { const k = ELITE_LOGOS[String(n || '').toLowerCase()]; return k ? '/team-logos/' + k + '.png' : null; };
+const logoUrl = t => eliteLogo(t.name) || `/api/aurex/teams/${t.id}/logo`;
+const crest = (t, small) => h('img', { class: 'crest' + (small ? ' sm' : ''), alt: (t.hasLogo || eliteLogo(t.name)) ? t.name + ' logo' : '', src: (t.hasLogo || eliteLogo(t.name)) ? logoUrl(t) : 'aurex-logo-sm.png' });
 const chip = s => h('span', { class: 'chip ' + s }, s[0].toUpperCase() + s.slice(1));
 const go = hash => { if (location.hash === hash) render(); else location.hash = hash; };
 
@@ -571,7 +573,7 @@ function showCeremony(d) {
     try { const card = await AurexShare.championCard({ team: c, subtitle: 'Winners of the AUREX Penalty League' }); const r = await AurexShare.share(card, 'aurex-champions-' + nameSlug(c.name), c.name + ' are the AUREX Penalty Cup champions!'); if (r === 'downloaded') toast('Card saved as an image'); }
     catch (e) { toast('Could not create the card', true); } } }, 'Share champion card') : null;
   const ov = h('div', { class: 'cer', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Champions: ' + c.name }, canvas,
-    h('div', { class: 'cer-body' }, trophy, h('img', { class: 'cer-crest', alt: c.hasLogo ? c.name + ' logo' : '', src: c.hasLogo ? logoUrl(c) : 'aurex-logo-sm.png' }),
+    h('div', { class: 'cer-body' }, trophy, h('img', { class: 'cer-crest', alt: (c.hasLogo || eliteLogo(c.name)) ? c.name + ' logo' : '', src: (c.hasLogo || eliteLogo(c.name)) ? logoUrl(c) : 'aurex-logo-sm.png' }),
       h('p', { class: 'cer-kick' }, 'AUREX PENALTY CUP'), h('h2', { class: 'cer-title' }, 'CHAMPIONS'), h('p', { class: 'cer-name' }, c.name), h('div', { class: 'row cer-act' }, shareBtn, closeBtn)));
   document.body.append(ov); document.addEventListener('keydown', onKey); closeBtn.focus(); if (!reduce) stop = startConfetti(canvas);
 }

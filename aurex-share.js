@@ -2,7 +2,9 @@
  * Same-origin logos only, so the canvas is never tainted. No network calls other than the team logos. */
 (function () {
   const W = 1080, H = 1350, FONT = '"Segoe UI", Roboto, Helvetica, Arial, sans-serif';
-  const logoUrl = t => (t && t.hasLogo ? '/api/aurex/teams/' + t.id + '/logo' : '/aurex-logo-sm.png');
+  const ELITE_LOGOS = { 'dashagh bashian': 'dashagh-bashian', 'frenchfries': 'frenchfries', 'killerfrost': 'killerfrost', 'terminal tafrihi algdrz': 'terminal-tafrihi-algdrz', 'stormdie': 'stormdie', 'destorys': 'destorys' };
+  const eliteLogo = n => { const k = ELITE_LOGOS[String(n || '').toLowerCase()]; return k ? '/team-logos/' + k + '.png' : null; };
+  const logoUrl = t => (t && eliteLogo(t.name)) || (t && t.hasLogo ? '/api/aurex/teams/' + t.id + '/logo' : '/aurex-logo-sm.png');
   const loadImg = src => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
   const STAGE = { league: 'LEAGUE MATCH', semi: 'SEMI-FINAL', final: 'FINAL', friendly: 'FRIENDLY' };
 
