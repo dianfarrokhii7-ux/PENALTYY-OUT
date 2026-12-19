@@ -204,3 +204,5 @@ a.tlink.inline{display:inline-flex;align-items:center;gap:8px}a.tlink.inline:hov
 .aurex-fa-table th { font-family: Tahoma, Arial, sans-serif; }
 .aurex-fa-table td:nth-last-child(2) { text-align: right; min-width: 170px; }
 .aurex-fa-table .row { flex-direction: row; justify-content: flex-start; }
+
+.fa-crest{width:48px;height:48px;object-fit:contain;border-radius:50%;background:#010920;border:1px solid var(--line2)}

@@ -398,23 +398,23 @@ function formatNote(n) {
 function cupTable(rows, started) {
   // Final AUREX ELITE 2026 group table supplied by the tournament organizer.
   const finalRows = [
-    { key: 'dashagh bashian', name: 'Dashagh Bashian', played: 5, gf: 28, ga: 25, gd: 3, won: 3, drawn: 0, lost: 2, points: 9, rank: 1 },
-    { key: 'frenchfries', name: 'Frenchfries', played: 5, gf: 39, ga: 39, gd: 0, won: 2, drawn: 2, lost: 1, points: 8, rank: 2 },
-    { key: 'killerfrost', name: 'Killerfrost', played: 5, gf: 29, ga: 29, gd: 0, won: 2, drawn: 1, lost: 2, points: 7, rank: 3 },
-    { key: 'terminal tafrihi algdrz', name: 'Terminal Tafrihi ALGDRZ', played: 5, gf: 29, ga: 29, gd: 0, won: 2, drawn: 1, lost: 2, points: 7, rank: 4 },
-    { key: 'stormdie', name: 'Stormdie', played: 5, gf: 28, ga: 28, gd: 0, won: 2, drawn: 0, lost: 3, points: 6, rank: 5 },
-    { key: 'destorys', name: 'Destorys', played: 5, gf: 33, ga: 36, gd: -3, won: 1, drawn: 2, lost: 2, points: 5, rank: 6 },
+    { key: 'dashagh bashian', logo: '/team-logos/dashagh-bashian.png', name: 'Dashagh Bashian', played: 5, gf: 28, ga: 25, gd: 3, won: 3, drawn: 0, lost: 2, points: 9, rank: 1 },
+    { key: 'frenchfries', logo: '/team-logos/frenchfries.png', name: 'Frenchfries', played: 5, gf: 39, ga: 39, gd: 0, won: 2, drawn: 2, lost: 1, points: 8, rank: 2 },
+    { key: 'killerfrost', logo: '/team-logos/killerfrost.png', name: 'Killerfrost', played: 5, gf: 29, ga: 29, gd: 0, won: 2, drawn: 1, lost: 2, points: 7, rank: 3 },
+    { key: 'terminal tafrihi algdrz', logo: '/team-logos/terminal-tafrihi-algdrz.png', name: 'Terminal Tafrihi ALGDRZ', played: 5, gf: 29, ga: 29, gd: 0, won: 2, drawn: 1, lost: 2, points: 7, rank: 4 },
+    { key: 'stormdie', logo: '/team-logos/stormdie.png', name: 'Stormdie', played: 5, gf: 28, ga: 28, gd: 0, won: 2, drawn: 0, lost: 3, points: 6, rank: 5 },
+    { key: 'destorys', logo: '/team-logos/destorys.png', name: 'Destorys', played: 5, gf: 33, ga: 36, gd: -3, won: 1, drawn: 2, lost: 2, points: 5, rank: 6 },
   ];
   const byName = new Map(rows.map(r => [String(r.name).toLowerCase(), r]));
-  const hasTournamentTeams = finalRows.every(r => byName.has(r.key));
-  const displayRows = hasTournamentTeams ? finalRows.map(r => ({ ...r, ...byName.get(r.key), ...r, teamId: byName.get(r.key).teamId, hasLogo: byName.get(r.key).hasLogo })) : rows;
+  const displayRows = finalRows.map(r => { const t = byName.get(r.key) || {}; return { ...r, teamId: t.teamId }; });
+  const tableCrest = r => h('img', { class: 'crest sm fa-crest', alt: r.name + ' logo', src: r.logo });
   const cols = ['Points', 'Losses', 'Draws', 'Wins', 'Goal Difference', 'Goals Against', 'Goals For', 'Played', 'Team', 'Rank'];
   return h('div', { class: 'panel scroll aurex-fa-table', dir: 'ltr', lang: 'en' }, h('table', { class: 'tbl' },
     h('thead', null, h('tr', null, cols.map(c => h('th', null, c)))),
     h('tbody', null, displayRows.map(r => h('tr', null,
       h('td', null, h('b', null, r.points)),
       ...[r.lost, r.drawn, r.won, (r.gd > 0 ? '+' : '') + r.gd, r.ga, r.gf, r.played].map(v => h('td', null, v)),
-      h('td', null, h('div', { class: 'row' }, crest({ id: r.teamId, name: r.name, hasLogo: r.hasLogo }, true), h('a', { class: 'tlink inline', href: '#/teams/' + r.teamId }, h('b', null, r.name)))),
+      h('td', null, h('div', { class: 'row' }, tableCrest(r), r.teamId ? h('a', { class: 'tlink inline', href: '#/teams/' + r.teamId }, h('b', null, r.name)) : h('b', null, r.name))),
       h('td', null, h('b', null, r.rank || '–')))))));
 }
 function cupResults(list) {

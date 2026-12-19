@@ -44,6 +44,7 @@ const aurexMount = require('./aurex').mount(app);
 
 app.get('/health', (_req, res) => res.json({ ok: true, rooms: Object.keys(rooms).length, uptime: Math.round(process.uptime()) }));
 app.get('/', (_req, res) => res.sendFile(path.join(__dirname, 'index.html')));
+app.use('/team-logos', express.static(path.join(__dirname, 'team-logos'), { maxAge: '1h', index: false }));
 app.get('/:file', (req, res, next) => PUBLIC.has(req.params.file) ? res.sendFile(path.join(__dirname, req.params.file), { maxAge: '5m' }) : next());
 
 const RUN = 0.5;
