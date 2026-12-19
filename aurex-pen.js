@@ -188,6 +188,7 @@ function connect() {
     sock.on('host:watch', d => { hostActive = false; sock.emit('spec:watch', { code: d.code }); });
     sock.on('spec:list', repList); sock.on('spec:start', repStart); sock.on('spec:error', d => text('repErr', d.message || d.code)); sock.on('spec:end', repGone); }
   sock.on('match:start', onMatchStart); sock.on('ceremony:reporters', d => { if (window.AurexCeremony) AurexCeremony.setReporters(d.reporters); });
+  sock.on('intro:skips', d => { skipInfo = { n: d.n | 0, of: d.of | 0 }; if (phase === 'intro') skipLabel(); }); sock.on('intro:skipped', onIntroSkipped);
   sock.on('sync', onSync);
   sock.on('turn', onTurn);
   sock.on('kp', d => Gfx.keeperTo(d.x, d.kz));
@@ -224,13 +225,28 @@ function scheduleIntro(base, delay) {
   later(delay + nIn, () => it.classList.add('names-in')); later(delay + tOut, () => { it.classList.add('names-out'); it.classList.add('title-in'); show('hud', false); Snd.roar(false); });
   later(delay + base - 200, () => { $('fade').classList.add('on'); }); later(delay + base + 150, () => { show('hud', true); show('intro', false); $('fade').classList.remove('on'); Gfx.stopIntro(); });
 }
+/* ------------------------------------------------------------------ SKIP VOTE
+ * SKIP always jumps the person who pressed it ahead in the show. In addition the server is told; once EVERYBODY in the room (both teams + reporters) has skipped,
+ * the server ends the intro for all and starts the first kick straight away (event 'intro:skipped', followed by the normal 'turn'). */
+let skipSent = false, skipInfo = { n: 0, of: 0 };
+function skipLabel() {
+  const t = skipSent ? (skipInfo.of > 1 ? `WAITING ${skipInfo.n}/${skipInfo.of} ✓` : 'STARTING…') : (skipInfo.n > 0 && skipInfo.of > 1 ? `SKIP ▶ ${skipInfo.n}/${skipInfo.of}` : 'SKIP ▶');
+  ['cerSkip', 'fpSkip'].forEach(id => { const b = $(id); if (b) { b.textContent = t; b.classList.toggle('sent', skipSent); } });
+}
+function skipReset() { skipSent = false; skipInfo = { n: 0, of: 0 }; skipLabel(); }
+function skipVote() { if (phase !== 'intro') return; if (!skipSent) { skipSent = true; sock.emit('intro:skip'); } skipLabel(); }
+/** Everybody skipped: leave the ceremony / walk-out now (the 'turn' event that follows does the rest; if the first kick has to wait, the player sees the waiting hint). */
+function onIntroSkipped() {
+  if (phase !== 'intro') return;
+  fpUiStop(); if (window.AurexCeremony) AurexCeremony.stop(); clearLater(); show('intro', false); $('fade').classList.remove('on'); Gfx.stopIntro(); show('hud', true); text('hint', 'Starting the match…');
+}
 /** Opening ceremony (first league match): overlay scenes + trophy flyover. `elapsed` > 0 = a reporter who joined while it was already running. */
 function runCeremony(cer, pre, base, elapsed) {
   if (!window.AurexCeremony || !AurexCeremony.play(cer, { players, preMs: pre, elapsedMs: elapsed, crest, snd: Snd })) return false;
   show('hud', false); later(pre - elapsed, () => show('hud', true));
   $('cerSkip').onclick = () => {                                  // SKIP: jump to the walk-out; the match clock on the server does not change
     AurexCeremony.stop(); clearLater(); Gfx.skipPre(); show('hud', true); scheduleIntro(base, 0);
-    const it = $('intro'); it.className = ''; show('intro', true);
+    const it = $('intro'); it.className = ''; show('intro', true); skipVote();
   };
   return true;
 }
@@ -259,7 +275,7 @@ function fpBegin(d) {
   text('fpHint', matchMedia('(pointer:coarse)').matches ? 'Drag the screen or use the stick to look around' : 'Click, then move the mouse to look around (Esc frees it) · arrow keys / right stick also work · G auto-look · K skip');
   text('conn', ''); text('role', ''); text('hint', '');
   const cer = d.ceremony; if (cer && window.AurexCeremony) {                          // cup opening / semi / final: the title cards run on top of the first seconds
-    const el = Math.max(0, srv() - fpBeginAt), pre = cer.preMs || 0; if (el < pre && AurexCeremony.play(cer, { players, preMs: pre, elapsedMs: el, crest, snd: Snd })) $('cerSkip').onclick = () => AurexCeremony.stop();
+    const el = Math.max(0, srv() - fpBeginAt), pre = cer.preMs || 0; if (el < pre && AurexCeremony.play(cer, { players, preMs: pre, elapsedMs: el, crest, snd: Snd })) $('cerSkip').onclick = () => { AurexCeremony.stop(); skipVote(); };
   }
   return true;
 }
@@ -311,10 +327,10 @@ function fpBind() {
   stk.addEventListener('pointerup', rel); stk.addEventListener('pointercancel', rel);
   ['fpAuto', 'fpSkip'].forEach(id => $(id).addEventListener('pointerdown', e => e.stopPropagation()));
   $('fpAuto').onclick = () => { $('fpAuto').blur(); const s = Gfx.fpState(); if (s) Gfx.fpAuto(!s.auto); };
-  $('fpSkip').onclick = () => { $('fpSkip').blur(); Gfx.fpSkip(); if (window.AurexCeremony) AurexCeremony.stop(); const sc = FPI.score(), ts = Gfx.fpState().ts; fpMusic = sc.findIndex(e => e.t > ts); if (fpMusic < 0) fpMusic = 1e9; };
+  $('fpSkip').onclick = () => { $('fpSkip').blur(); Gfx.fpSkip(); if (window.AurexCeremony) AurexCeremony.stop(); const sc = FPI.score(), ts = Gfx.fpState().ts; fpMusic = sc.findIndex(e => e.t > ts); if (fpMusic < 0) fpMusic = 1e9; skipVote(); };
 }
 function onMatchStart(d) {
-  started = true; league = d.league; stage = d.stage || (d.league ? 'league' : 'friendly'); players = d.players; phase = 'intro';
+  skipReset(); started = true; league = d.league; stage = d.stage || (d.league ? 'league' : 'friendly'); players = d.players; phase = 'intro';
   st = { kicks: [0, 0], goals: [0, 0], log: [[], []], first: d.first }; $('menu').classList.add('off'); show('hud', true); show('pad', false); Snd.unlock(); Snd.ambience();
   buildActors();
   try { initGfx(); Gfx.setActors(actorList); } catch (e) { $('menu').classList.remove('off'); fatal('Graphics could not start: ' + e.message + '. Your browser/device needs WebGL — try Chrome or Safari, and turn on hardware acceleration.'); sock.emit('leave'); return; }
@@ -336,7 +352,7 @@ function safeLoop() { try { Gfx.render(); } catch (e) { if (!safeLoop.warned) { 
 function loop() { safeLoop(); tickClock(); inputFrame(); fpFrame(); if (REP) repTick(); requestAnimationFrame(loop); }
 
 function onSync(d) {
-  started = true; me = d.you; if (d.uid != null) uid = d.uid; league = d.league; stage = d.stage || (d.league ? 'league' : 'friendly'); players = d.room.players.filter(Boolean); st = { kicks: d.kicks, goals: d.goals, log: d.log, first: d.first }; cards = d.cards || [0, 0];
+  skipReset(); started = true; me = d.you; if (d.uid != null) uid = d.uid; league = d.league; stage = d.stage || (d.league ? 'league' : 'friendly'); players = d.room.players.filter(Boolean); st = { kicks: d.kicks, goals: d.goals, log: d.log, first: d.first }; cards = d.cards || [0, 0];
   $('menu').classList.add('off'); show('hud', true); buildActors(); initGfx(); Gfx.setActors(actorList); Gfx.setClock(srv); renderBoard(); text('conn', '');
   if (d.phase === 'intro' && d.fp) { phase = 'intro'; if (fpOn) { fpUiStop(); Gfx.fpEnd(0); } if (fpBegin(d)) return; }        // reconnected during the ceremony: back into it at the right second
   if (d.turn && d.phase === 'aim') onTurn({ ...d.turn, ...d, k: d.turn.k }); else { phase = d.phase; Gfx.camera('result', true); text('hint', 'Reconnected — next kick coming up…'); }
@@ -520,7 +536,7 @@ function repList(d) {
   box.querySelectorAll('button').forEach(b => { b.onclick = () => { Snd.unlock(); text('repErr', ''); sock.emit('spec:watch', { code: b.dataset.c }); }; });
 }
 function repStart(d) {
-  hostActive = false; clearLater(); hideCard(); repCode = d.code; started = true; league = d.league; stage = d.stage || (d.league ? 'league' : 'friendly'); players = d.players.filter(Boolean); role = 'spectator'; me = -1; turn = null; ballAll = []; lastEnd = null;
+  skipReset(); hostActive = false; clearLater(); hideCard(); repCode = d.code; started = true; league = d.league; stage = d.stage || (d.league ? 'league' : 'friendly'); players = d.players.filter(Boolean); role = 'spectator'; me = -1; turn = null; ballAll = []; lastEnd = null;
   st = { kicks: d.kicks, goals: d.goals, log: d.log, first: d.first }; cards = d.cards || [0, 0]; phase = d.phase === 'intro' ? 'intro' : 'result';
   $('menu').classList.add('off'); show('hud', true); show('pad', false); show('repbar', true); show('var', false); show('callbox', false); show('intro', false); $('fade').classList.remove('on'); show('runbar', false); show('power', false); show('curveui', false);
   text('repWatch', `· ${d.watchers} watching`); text('role', ''); text('hint', ''); text('conn', ''); Snd.unlock(); Snd.ambience(); buildActors();

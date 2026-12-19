@@ -349,3 +349,6 @@ body.rep #role{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 104px)}body.r
 #fpKnob{--x:0px;--y:0px;position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(245,200,74,.75);transform:translate(var(--x),var(--y));transition:background .15s}
 #fpKnob.p{background:rgba(245,200,74,1)}
 @media (prefers-reduced-motion:reduce){#fp .fpbar,#fpCap{transition:none}}
+
+/* skip vote: the button after you pressed SKIP (waiting for the others) */
+#cerSkip.sent,#fpTools #fpSkip.sent{border-color:var(--gold);color:var(--gold);cursor:default}
