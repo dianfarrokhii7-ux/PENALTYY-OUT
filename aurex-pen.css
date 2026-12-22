@@ -350,5 +350,14 @@ body.rep #role{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 104px)}body.r
 #fpKnob.p{background:rgba(245,200,74,1)}
 @media (prefers-reduced-motion:reduce){#fp .fpbar,#fpCap{transition:none}}
 
-/* skip vote: the button after you pressed SKIP (waiting for the others) */
-#cerSkip.sent,#fpTools #fpSkip.sent{border-color:var(--gold);color:var(--gold);cursor:default}
+/* ---- broadcast replay overlay (letterbox, vignette, tag, progress, wipe) ---- */
+.rpl{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;transition:opacity .25s;overflow:hidden}.rpl.on{opacity:1}
+.rpl .rb{position:absolute;left:0;right:0;height:0;background:#000;transition:height .35s}.rpl.on .rb{height:min(8.5vh,64px)}.rpl .rb.t{top:0}.rpl .rb.b{bottom:0}
+.rpl .rv{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,rgba(0,0,0,0) 55%,rgba(0,0,10,.55) 100%)}
+.rpl .rt{position:absolute;left:max(14px,env(safe-area-inset-left));top:calc(min(8.5vh,64px) + 12px);display:flex;align-items:baseline;gap:10px;font:800 clamp(14px,2.4vw,22px)/1 var(--head,system-ui);letter-spacing:.16em;color:#fff;text-shadow:0 2px 10px #000}
+.rpl .rt b{padding:6px 12px;border-radius:4px;background:linear-gradient(90deg,#f5c84a,#e0a928);color:#101a3a}
+.rpl .rt span{font-size:.75em;letter-spacing:.08em;color:#f5c84a}
+.rpl .rp{position:absolute;left:0;right:0;bottom:min(8.5vh,64px);height:3px;background:rgba(255,255,255,.12)}.rpl .rp u{display:block;height:100%;width:0;background:#f5c84a;box-shadow:0 0 10px #f5c84a}
+.rpl .rw{position:absolute;top:-10%;bottom:-10%;left:-40%;width:30%;background:linear-gradient(100deg,rgba(245,200,74,0),rgba(245,200,74,.85) 45%,rgba(255,255,255,.95) 50%,rgba(245,200,74,.85) 55%,rgba(245,200,74,0));transform:skewX(-18deg);opacity:0}
+.rpl .rw.go{animation:rplw .38s ease-out}@keyframes rplw{0%{left:-40%;opacity:1}100%{left:120%;opacity:.9}}
+@media (prefers-reduced-motion:reduce){.rpl .rw.go{animation:none}}

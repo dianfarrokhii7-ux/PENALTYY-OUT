@@ -72,7 +72,7 @@ const MAX_MEMBERS = 2;
   /* ---------------------------------------------------------------- rooms */
   /** A friendly room (random code that starts with a LETTER) or the room of an announced league fixture (its own code, starts with a digit). */
   function makeRoom(fixture) {
-    const r = { code: fixture ? fixture.roomCode : newCode(), id: crypto.randomUUID(), phase: 'lobby', players: [null, null], league: false, stage: fixture ? fixture.stage : 'friendly', fixture: fixture || null, sh: null, t: {}, turn: null, waiting: false, saved: false, varCount: 0, vars: [], createdAt: now(), ended: false, specs: new Set(), host: null, skips: new Set() };
+    const r = { code: fixture ? fixture.roomCode : newCode(), id: crypto.randomUUID(), phase: 'lobby', players: [null, null], league: false, stage: fixture ? fixture.stage : 'friendly', fixture: fixture || null, sh: null, t: {}, turn: null, waiting: false, saved: false, varCount: 0, vars: [], createdAt: now(), ended: false, specs: new Set(), host: null };
     rooms.set(r.code, r); return r;
   }
   /** Seats a user on the side of HIS team (a second registered member joins his teammate's side) or on a free side. Returns the side index or -1. */
@@ -140,20 +140,7 @@ const MAX_MEMBERS = 2;
     return { ...base, opening: false, kind: r.fixture.stage, preMs: T.finalExtraMs, next: nextOf(nextLeg) };
   }
   /** Tell everybody in the room who the reporters are (only while the ceremony is on screen). */
-  function ceremonyReporters(r) { if (r.ceremony && r.phase === 'intro') emit(r, 'ceremony:reporters', { reporters: reporterNames(r) }); checkIntroSkip(r); }
-  /** SKIP VOTE: everybody who is in the room during the intro (every online player + every reporter) can skip it. Only when ALL of them have, the intro ends for everybody
-   *  and the first kick starts at once; until then each person's skip is only his own jump ahead in the show. Called again whenever somebody joins / leaves. */
-  const skipKey = { user: id => 'u' + id, sock: s => 's' + s.id };
-  function checkIntroSkip(r) {
-    if (!r || r.ended || r.phase !== 'intro' || !r.skips || rooms.get(r.code) !== r) return;
-    const keys = [];
-    for (const sd of r.players) if (sd) for (const m of sd.members) if (m.on) keys.push(skipKey.user(m.userId));
-    for (const s of r.specs) keys.push(skipKey.sock(s));
-    const n = keys.filter(k => r.skips.has(k)).length;
-    emit(r, 'intro:skips', { n, of: keys.length });
-    if (keys.length && n === keys.length) { emit(r, 'intro:skipped', {}); nextKick(r); }
-  }
-  function onIntroSkip(r, key) { if (!r || r.phase !== 'intro' || !r.skips) return; r.skips.add(key); checkIntroSkip(r); }
+  function ceremonyReporters(r) { if (r.ceremony && r.phase === 'intro') emit(r, 'ceremony:reporters', { reporters: reporterNames(r) }); }
   /* ---------------------------------------------------------------- match flow */
   async function startMatch(r) {
     if (r.phase !== 'lobby' || !r.players[0] || !r.players[1]) return;
@@ -165,7 +152,7 @@ const MAX_MEMBERS = 2;
     const cer = await openingCeremony(r).catch(() => null);      // only the very first league match of the cup
     if (r.phase !== 'starting') return;
     r.league = r.stage === 'league';                             // only the round robin counts in the table; friendlies never do
-    const first = rng() < 0.5 ? 0 : 1; r.sh = Rules.newShootout(first); r.phase = 'intro'; r.k = 0; r.skips = new Set();
+    const first = rng() < 0.5 ? 0 : 1; r.sh = Rules.newShootout(first); r.phase = 'intro'; r.k = 0;
     const fpOn = T.fpIntroMs > 0;                                // AUREX FIRST PERSON INTRO: one shared ceremony clock for everybody (the overlay scenes of the cup opening run inside it)
     const introMs = fpOn ? T.fpIntroMs : T.introMs + (cer ? cer.preMs : 0); r.ceremony = cer ? { ...cer, introMs } : null; r.introAt = now(); r.introMs = introMs;
     if (r.ceremony) r.ceremony.reporters = reporterNames(r);
@@ -421,7 +408,6 @@ const MAX_MEMBERS = 2;
       socket.emit('spec:start', specSnapshot(r)); ceremonyReporters(r);
     }));
     socket.on('spec:leave', wrap(() => specStop(socket)));
-    socket.on('intro:skip', wrap(() => { const r = rooms.get(socket.data.spec); if (r && r.specs.has(socket)) onIntroSkip(r, skipKey.sock(socket)); }));
     if (u.role === 'OWNER') hostHandlers(socket, wrap);     // only the OWNER can host a league room; nobody else gets these handlers
     socket.on('disconnect', wrap(() => { hostLeave(socket); specStop(socket); }));
   }
@@ -447,7 +433,6 @@ const MAX_MEMBERS = 2;
           ...(r0.phase === 'intro' && r0.fp ? { fp: r0.fp, introMs: r0.introMs, introLeftMs: Math.max(0, r0.introAt + r0.introMs - now()), ...(r0.ceremony ? { ceremony: { ...r0.ceremony, reporters: reporterNames(r0) } } : {}) } : {}) });
       }
       emit(r0, 'room', { room: roomView(r0) });
-      if (r0.phase === 'intro' && r0.skips) { r0.skips.delete(skipKey.user(u.id)); checkIntroSkip(r0); }      // back in the ceremony: he has to skip again
       if (r0.waiting && r0.players.every(sideOn)) nextKick(r0, r0.waitRetakes || 0);
     } else socket.emit('hello', { user: u, team: socket.data.team, error: socket.data.teamError, ts: now() });
 
@@ -501,7 +486,6 @@ const MAX_MEMBERS = 2;
       p.inp = { mx: sgn(num(d && d.mx)), mz: sgn(num(d && d.mz)) };
     }));
     socket.on('dive', wrap(d => { const r = room(); if (r) onDive(r, u.id, d || {}); }));
-    socket.on('intro:skip', wrap(() => { const r = room(); if (r && memberOf(r, u.id)) onIntroSkip(r, skipKey.user(u.id)); }));
     socket.on('disconnect', wrap(() => {
       if (userSocket.get(u.id) === socket) userSocket.delete(u.id);
       queue = queue.filter(q => q.userId !== u.id);
@@ -514,7 +498,6 @@ const MAX_MEMBERS = 2;
       emit(r, 'room', { room: roomView(r) });
       if (r.sh) { if (!sideOn(r.players[i])) startForfeitTimer(r, i); }       // a teammate still online keeps the team in the match
       else { r.phase = 'lobby'; leaveLobby(socket); }
-      checkIntroSkip(r);                                                     // the one who left may have been the only one still watching the intro
     }));
   });
 
