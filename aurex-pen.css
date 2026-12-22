@@ -361,3 +361,17 @@ body.rep #role{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 104px)}body.r
 .rpl .rw{position:absolute;top:-10%;bottom:-10%;left:-40%;width:30%;background:linear-gradient(100deg,rgba(245,200,74,0),rgba(245,200,74,.85) 45%,rgba(255,255,255,.95) 50%,rgba(245,200,74,.85) 55%,rgba(245,200,74,0));transform:skewX(-18deg);opacity:0}
 .rpl .rw.go{animation:rplw .38s ease-out}@keyframes rplw{0%{left:-40%;opacity:1}100%{left:120%;opacity:.9}}
 @media (prefers-reduced-motion:reduce){.rpl .rw.go{animation:none}}
+
+/* ---- compact scoreboard: smaller, and the trophy is tucked above the screen so the pitch stays clear */
+#hud{--w:min(68vw,520px,85vh)}
+@media (max-width:760px),(max-height:520px),(pointer:coarse){#hud{--w:min(80vw,420px,70vh)}}
+#sb{top:calc(env(safe-area-inset-top,0px) + 2px - var(--w)*.151);clip-path:inset(38% -100% -100% -100%)}
+.sbt .pn{font-size:max(10px,calc(var(--w)*.0185))}
+#sdTag{top:calc(env(safe-area-inset-top,0px) + var(--w)*.247 + 36px)}
+#var{top:calc(var(--w)*.25 + 30px)}
+#callbox{top:calc(var(--w)*.25 + 40px)}
+@media (max-width:760px),(max-height:520px){#var,#callbox{top:calc(var(--w)*.25 + 56px)}}
+@media (max-height:520px) and (min-width:500px){#var,#callbox{top:8px}}
+#sbinfo .sbl,#sbinfo .modetag{flex:none}
+@media (max-width:760px),(max-height:520px){#sbinfo{flex-direction:row;justify-content:center;margin-top:0}#sdTag{top:calc(env(safe-area-inset-top,0px) + var(--w)*.247 + 24px)}}
+.sbt .tn{white-space:normal;line-height:1.06;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
