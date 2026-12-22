@@ -38,7 +38,9 @@ function attach(io, { store, api }, opts = {}) {
   const newCode = () => { let c; do { c = LETTERS[Math.floor(rng() * LETTERS.length)] + Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(rng() * CODE_CHARS.length)]).join(''); } while (rooms.has(c)); return c; };
   const emit = (r, ev, data) => nsp.to(r.code).emit(ev, { ...data, ts: now() });
   // a "side" is one TEAM in the duel: 1 or 2 registered members of that team (solo play is allowed)
-const memberView = m => ({ userId: m.userId, username: m.username, on: m.on, ready: m.ready });
+// player appearance, kept per user; every field is validated because other clients render it
+  const looks = new Map(), cleanLook = d => { const o = {}; if (!d || typeof d !== 'object') return o; for (const k of ['name', 'num', 'kit', 'shirt', 'c1', 'c2', 'shorts', 'socks', 'sleeve', 'skin', 'eye', 'style', 'hair', 'beard', 'beardC', 'brow', 'height', 'build', 'boot', 'glove', 'band', 'wrist', 'captain']) { const v = d[k] == null ? '' : String(d[k]); if (!v) continue; if (k === 'name') o[k] = v.replace(/[<>\u0000-\u001f]/g, '').slice(0, 12); else if (/^(#[0-9a-fA-F]{6}|[a-z]{1,8}|\d{1,2}(\.\d{1,2})?)$/.test(v)) o[k] = v; } return o; };
+  const memberView = m => ({ look: looks.get(m.userId), userId: m.userId, username: m.username, on: m.on, ready: m.ready });
 const pub = s => s ? { team: s.team, members: s.members.map(memberView), on: s.members.some(m => m.on), ready: s.members.length > 0 && s.members.every(m => m.ready), yellow: s.yellow, userId: s.members[0] && s.members[0].userId, username: s.members.map(m => m.username).join(' & ') } : null;
 const MAX_MEMBERS = 2;
   const clearTimers = r => { for (const k of Object.keys(r.t)) { clearTimeout(r.t[k]); clearInterval(r.t[k]); } r.t = {}; };
@@ -420,6 +422,8 @@ const MAX_MEMBERS = 2;
     userSocket.set(u.id, socket);
     const wrap = fn => (...a) => { try { fn(...a); } catch (e) { console.error('[aurex-pen] handler error:', e); } };
     const room = () => userRoom.get(u.id);
+
+    socket.on('look', wrap(d => { looks.set(u.id, cleanLook(d)); const r = room(); if (r && r.phase === 'lobby') emit(r, 'room', { room: roomView(r) }); }));
 
     // reconnect into a running match
     const r0 = room();

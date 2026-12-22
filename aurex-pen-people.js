@@ -97,18 +97,19 @@ function faceTex(skin, hair, r, o) {
     g.fillStyle = lipC; g.beginPath(); g.moveTo(m0[0] + 2, m0[1] + 1); g.quadraticCurveTo(m3[0], m3[1] + 12, m2[0] - 2, m2[1] + 1); g.quadraticCurveTo(m1[0], m1[1] + 5, m0[0] + 2, m0[1] + 1); g.fill(); g.globalAlpha = 1;
     g.strokeStyle = 'rgba(55,18,18,.75)'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(m0[0], m0[1] + 1); g.quadraticCurveTo(m1[0], m1[1] + 3, m2[0], m2[1] + 1); g.stroke();
     g.fillStyle = light; g.globalAlpha = 0.16; const hl = FX(0, 0.0); g.beginPath(); g.ellipse(hl[0], hl[1], 9, 36, 0, 0, 7); g.fill(); g.globalAlpha = 1;   // nose-bridge highlight
-    const hair2 = o.beard || 0;                                                         // stubble (1 = light, 2 = full beard)
-    if (hair2) {
+    const hair2 = o.beard || 0, bc = o.beardC || hairC;                                                         // stubble (1 = light, 2 = full beard)
+    if (hair2 === 1 || hair2 === 2) {
       const N = hair2 === 2 ? 52000 : 14000, a0 = hair2 === 2 ? 0.55 : 0.22;
       for (let i = 0; i < N; i++) {
         const y = -0.036 - r() * 0.075, wmax = 0.078 - (-y - 0.036) * 0.42, x = (r() * 2 - 1) * wmax; if (y > -0.05 && Math.abs(x) < 0.032 && y < -0.052) continue;
-        if (hair2 === 1 && (y > -0.05 || Math.abs(x) > wmax * 0.85)) continue; const [px, py] = FX(x, y); g.fillStyle = hairC; g.globalAlpha = a0 * (0.4 + r() * 0.6); g.fillRect(px, py, 1.2, 1.2 + r() * 1.5);
+        if (hair2 === 1 && (y > -0.05 || Math.abs(x) > wmax * 0.85)) continue; const [px, py] = FX(x, y); g.fillStyle = bc; g.globalAlpha = a0 * (0.4 + r() * 0.6); g.fillRect(px, py, 1.2, 1.2 + r() * 1.5);
       }
-      g.globalAlpha = 1; if (hair2 === 2) { const mu = FX(0, -0.05); g.fillStyle = hairC; g.globalAlpha = 0.5; g.beginPath(); g.ellipse(mu[0], mu[1], 30, 5.5, 0, 0, 7); g.fill(); g.globalAlpha = 1; }
+      g.globalAlpha = 1; if (hair2 === 2) { const mu = FX(0, -0.05); g.fillStyle = bc; g.globalAlpha = 0.5; g.beginPath(); g.ellipse(mu[0], mu[1], 30, 5.5, 0, 0, 7); g.fill(); g.globalAlpha = 1; }
     }
+    if (hair2 > 2) { const blot = (y, w, h) => { const p = FX(0, y); g.fillStyle = bc; g.globalAlpha = 0.85; g.beginPath(); g.ellipse(p[0], p[1], w, h, 0, 0, 7); g.fill(); g.globalAlpha = 1; }; if (hair2 === 3) blot(-0.05, 34, 7); else { blot(-0.05, 26, 4); blot(-0.092, 24, 15); } }
     for (const sx of [-1, 1]) {                                                          // eyebrows (last, on top)
       const b0 = FX(sx * 0.014, 0.043), b1 = FX(sx * 0.042, 0.056), b2 = FX(sx * 0.068, 0.045);
-      for (const [lw, al, dy] of [[16, 0.35, 1], [10, 1, 0]]) { g.save(); g.lineCap = 'round'; g.globalAlpha = al; g.strokeStyle = hairC; g.lineWidth = lw; g.beginPath(); g.moveTo(b0[0], b0[1] + dy); g.quadraticCurveTo(b1[0], b1[1] - 4 + dy, b2[0], b2[1] + dy); g.stroke(); g.restore(); }
+      for (const [lw, al, dy] of [[16, 0.35, 1], [10, 1, 0]]) { g.save(); g.lineCap = 'round'; g.globalAlpha = al; g.strokeStyle = o.brow || hairC; g.lineWidth = lw; g.beginPath(); g.moveTo(b0[0], b0[1] + dy); g.quadraticCurveTo(b1[0], b1[1] - 4 + dy, b2[0], b2[1] + dy); g.stroke(); g.restore(); }
     }
     const grd = g.createLinearGradient(0, H * 0.82, 0, H); grd.addColorStop(0, 'rgba(60,30,20,0)'); grd.addColorStop(1, 'rgba(60,30,20,.45)'); g.fillStyle = grd; g.fillRect(0, H * 0.82, W, H * 0.18);   // under the jaw
     void dark;
@@ -184,14 +185,15 @@ function blob(size) {
 const L1 = 0.42, L2 = 0.395, AH = 0.075, PIV = 0.09;           // thigh, shin, ankle→sole, thigh pivot below the hips origin
 const BOOTS = [0x14161c, 0xf2f3f5, 0xc6ff00, 0xff6a00, 0x2d5bff, 0xff3d8b, 0x14161c];
 function makePerson(o) {
-  const hs = hash(o.name || 'x'), rn = rng(hs ^ 0x9e3779b9), skin = o.skin != null ? o.skin : SKINS[hs % SKINS.length], hair = HAIRS[(hs >> 3) % HAIRS.length];
-  const style = ['buzz', 'short', 'quiff', 'curly', 'long', 'short', 'buzz', 'bald'][(hs >> 6) % 8], beard = o.noBeard ? 0 : ((hs >> 9) % 5 === 0 ? 2 : (hs >> 9) % 5 === 1 ? 1 : 0);
+  const hs = hash(o.name || 'x'), rn = rng(hs ^ 0x9e3779b9), L = o.look || {}, hx = (v, d) => v && v[0] === '#' ? parseInt(v.slice(1), 16) : d, skin = hx(L.skin, o.skin != null ? o.skin : SKINS[hs % SKINS.length]), hair = hx(L.hair, HAIRS[(hs >> 3) % HAIRS.length]);
+  let style = ['buzz', 'short', 'quiff', 'curly', 'long', 'short', 'buzz', 'bald'][(hs >> 6) % 8], beard = o.noBeard ? 0 : ((hs >> 9) % 5 === 0 ? 2 : (hs >> 9) % 5 === 1 ? 1 : 0);
+  style = L.style || style; const face = { beard: L.beard ? +L.beard : beard, beardC: L.beardC, brow: L.brow };
   const keeper = !!o.keeper, kit = o.kit, hi = Q.tier >= 2;
   const M = (p) => { const m = new (hi ? T.MeshPhysicalMaterial : T.MeshStandardMaterial)(p); m.userData.lin = true; if (p.color == null) m.color.set(0xffffff); return m; };
   const col = (h) => lin(h);
   // materials
   const skinMat = M({ color: col(0xffffff), map: limbSkinTex(skin, rn), roughness: 0.58 }); if (hi) { skinMat.sheen = col(mixHex(skin, 0xffd0b0, 0.5)).multiplyScalar(0.35); }
-  const headMat = M({ color: col(0xffffff), map: faceTex(skin, hair, rn, { beard }), roughness: 0.55 }); if (hi) headMat.sheen = col(mixHex(skin, 0xffd0b0, 0.5)).multiplyScalar(0.3);
+  const headMat = M({ color: col(0xffffff), map: faceTex(skin, hair, rn, face), roughness: 0.55 }); if (hi) headMat.sheen = col(mixHex(skin, 0xffd0b0, 0.5)).multiplyScalar(0.3);
   const crestImg = o.crest ? (() => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { const tx = shirtMat.map; if (tx && tx.userData && tx.userData.redraw) tx.userData.redraw(); }; im.src = o.crest; return im; })() : null;
   const shirtMap = keeper ? null : shirtTex(kit, crestImg, {});
   const kc = keeper ? col(o.keeperShirt) : null;
@@ -200,8 +202,8 @@ function makePerson(o) {
   const shortsMat = M({ color: col(0xffffff), roughness: 0.82, vertexColors: true, side: T.DoubleSide });
   const sockMat = M({ color: col(0xffffff), roughness: 0.88, vertexColors: true });
   const bootMat = M({ color: col(0xffffff), roughness: 0.38, metalness: 0.15, vertexColors: true }); if (hi) { bootMat.clearcoat = 0.5; bootMat.clearcoatRoughness = 0.3; }
-  const hairMat = M({ color: col(hair), roughness: 0.5 }); const gloveMat = M({ color: col(o.glove || 0xf3f5f8), roughness: 0.55, vertexColors: true });
-  const eyeMat = new T.MeshStandardMaterial({ map: eyeTex([0x4a2f1a, 0x3b5f7a, 0x5d7d3a, 0x2a1a10, 0x6a4a2a][hs % 5]), roughness: 0.15 }); eyeMat.userData.lin = true;
+  const hairMat = M({ color: col(hair), roughness: 0.5 }); const gloveMat = M({ color: col(hx(L.glove, o.glove || 0xf3f5f8)), roughness: 0.55, vertexColors: true });
+  const eyeMat = new T.MeshStandardMaterial({ map: eyeTex(hx(L.eye, [0x4a2f1a, 0x3b5f7a, 0x5d7d3a, 0x2a1a10, 0x6a4a2a][hs % 5])), roughness: 0.15 }); eyeMat.userData.lin = true;
   const lidMat = M({ color: col(0xffffff), map: limbSkinTex(skin, rn), roughness: 0.6 });
 
   const root = new T.Group(), inner = new T.Group(); root.add(inner);
@@ -236,6 +238,8 @@ function makePerson(o) {
   else if (style === 'quiff') { hb.add(headGeo(1.035, { cap: 1.5, tilt: 0.5, hs: 22 })); hb.add(sph(0.06, 14, 10), { y: 0.125, z: 0.055, sx: 1.2, sy: 0.7, sz: 1.5, rx: -0.3 }); }
   else if (style === 'curly') { hb.add(headGeo(1.012, { cap: 1.48, tilt: 0.52, hs: 22 })); const rr = rng(hs); const V = new T.Vector3(); for (let i = 0; i < 70; i++) { const th = rr() * 1.38, ph = rr() * PI * 2; V.set(Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph) * 1.0); if (V.z > 0.2 && V.y < 0.55) continue; hb.add(sph(0.026, 8, 6), { x: V.x * 0.118, y: V.y * 0.14 + 0.01, z: V.z * 0.125 - 0.008 }); } }
   else if (style === 'long') { hb.add(headGeo(1.035, { cap: 1.7, tilt: 0.52, hs: 22 })); hb.add(sph(0.11, 16, 12), { y: -0.07, z: -0.05, sx: 1.0, sy: 1.25, sz: 0.72 }); }
+  if (style === 'mohawk') for (let i = 0; i < 9; i++) { const a = -1 + i * 0.3; hb.add(sph(0.03, 8, 6), { y: 0.025 + Math.cos(a) * 0.115, z: Math.sin(a) * 0.11, sx: 0.55, sy: 1.3 }); }
+  else if (style === 'bun') { hb.add(headGeo(1.03, { cap: 1.55, tilt: 0.5, hs: 22 })); hb.add(sph(0.05, 12, 10), { y: 0.11, z: -0.085 }); }
   if (style !== 'bald') { const hm = mesh(hb.build(), hairMat, head); hm.userData.isHead = true; hm.material.side = style === 'long' ? T.DoubleSide : T.FrontSide; }
   // eyes (blink + gaze)
   const eyes = [];
@@ -245,7 +249,7 @@ function makePerson(o) {
     const lid = new T.Mesh(sph(0.0162, 12, 6, 0, PI * 2, 0, 1.15), lidMat); lid.userData.isHead = true; lid.castShadow = false; eg.add(lid); eyes.push({ g: eg, ball, lid });
   }
   // arms
-  const sleeve = keeper ? 0.34 : 0.17;
+  const sleeve = keeper || L.sleeve === 'long' ? 0.29 : 0.17;
   function arm(sx) {
     const up = new T.Group(); up.position.set(sx * 0.255, 0.56, 0); chest.add(up);
     const ub = builder().add(lathe([[0.043, -0.3], [0.05, -0.2], [0.056, -0.1], [0.052, -0.03], [0.044, 0]], 14), { mi: 0 }).add(sph(0.054, 14, 10), { y: -0.004, sy: 0.95, mi: 1 })
@@ -271,9 +275,13 @@ function makePerson(o) {
   }
   function box0(w, h, d) { return new T.BoxGeometry(w, h, d); }
   const aL = arm(-1), aR = arm(1);
+  const ring = (parent, c, r, h, y, z) => { if (!c || c === 'none') return; const m = mesh(new T.CylinderGeometry(r, r, h, 24, 1, true), M({ color: col(hx(c, 0xffffff)), roughness: 0.7, side: T.DoubleSide }), parent); m.position.set(0, y, z || 0); return m; };
+  const hbd = ring(head, L.band, 0.108, 0.024, 0.066, -0.004); if (hbd) { hbd.scale.z = 1.08; hbd.userData.isHead = true; }
+  ring(aL.el, L.wrist, 0.043, 0.04, -0.25); ring(aR.el, L.wrist, 0.043, 0.04, -0.25); if (L.captain) ring(aL.up, '#ffd23f', 0.062, 0.045, -0.12);
+  const lim = (v, a, b) => clamp(+v || 1, a, b), wide = lim(L.build, 0.9, 1.14); inner.scale.set(wide, lim(L.height, 0.95, 1.06), wide);
   // legs
   const sockC = keeper ? o.keeperShirt : o.kit.socks, bandC = keeper ? mixHex(o.keeperShirt, 0x000000, 0.35) : (o.kit.trim ? hex(o.kit.trim) : hex(o.kit.c[1]));
-  const bootC = o.boot != null ? o.boot : BOOTS[(hs >> 12) % BOOTS.length], bootAcc = mixHex(bootC, bootC === 0x14161c ? 0xff3d3d : 0x14161c, 0.8), bootAcc2 = bootC === 0xf2f3f5 ? 0x2d5bff : 0xf2f3f5;
+  const bootC = hx(L.boot, o.boot != null ? o.boot : BOOTS[(hs >> 12) % BOOTS.length]), bootAcc = mixHex(bootC, bootC === 0x14161c ? 0xff3d3d : 0x14161c, 0.8), bootAcc2 = bootC === 0xf2f3f5 ? 0x2d5bff : 0xf2f3f5;
   function leg(sx) {
     const th = new T.Group(); th.position.set(sx * 0.098, -PIV, 0); hips.add(th);
     const tb = builder().add(lathe([[0.056, -L1], [0.064, -0.34], [0.076, -0.22], [0.084, -0.1], [0.08, 0.02]], 16), { mi: 0 })

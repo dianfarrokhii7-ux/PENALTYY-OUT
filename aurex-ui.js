@@ -622,6 +622,7 @@ async function viewCup() {
       h('h3', { class: 'mt14 mb6' }, 'Final Group Standings'), cupTable(d.standings, d.league.started),
       h('section', { class: 'panel mt14 mb14' }, h('h3', { class: 'mb6' }, 'Friendly duel'),
         h('p', { class: 'muted mb14' }, 'Practise against another team in a private room or the quick queue. Friendlies never count. One shoots, one keeps goal, then you swap. Five kicks each, sudden death if level, a draw if it is still level after ten kicks each. An AI referee and VAR watch every kick.'),
+    h('div', { class: 'row' }, h('a', { class: 'btn primary', href: '/aurex-pen#customize' }, '👕 PLAYER CUSTOMIZE · شخصی‌سازی بازیکن')),
         h('div', { class: 'row' }, h('a', { class: 'btn' + (my ? '' : ' disabled'), href: my ? '/aurex-pen' : null, 'aria-disabled': my ? null : 'true' }, 'Play a friendly'), my ? null : h('span', { class: 'muted' }, 'Your team must be active to play.'))),
       h('section', { class: 'panel mt14 mb14' }, h('h3', { class: 'mb6' }, '📺 Reporter · گزارشگر'),
         h('p', { class: 'muted mb14' }, 'Watch the matches that are running right now. Pick a match from the live list and follow it from 9 camera angles (broadcast, kicker, keeper, net, goal, side, top view, ball cam) with instant slow-motion replays. You only watch; you cannot affect the match.'),

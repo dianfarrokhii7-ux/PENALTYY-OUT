@@ -165,7 +165,7 @@ function lobbyUI(r) {
   text('lobbyMsg', r.awaitingHost ? (r.host ? 'Both teams are ready — waiting for the owner to start the match…' : 'Both teams are ready — waiting for the owner to enter the room and start the match…') : both ? 'Opponent found. Every player in the room must press Ready.' : 'Share this code: the opponent (another team) or your registered teammate can join.');
   text('modeNote', both ? `${r.players[0].members.length} + ${r.players[1].members.length} players · kicks rotate between teammates` : '');
 }
-function buildActors() { actorList = []; players.forEach((sd, i) => sd.members.forEach(m => actorList.push({ username: m.username, team: sd.team, side: i, userId: m.userId, crest: crest(sd.team) }))); }
+function buildActors() { actorList = []; players.forEach((sd, i) => sd.members.forEach(m => actorList.push({ username: m.username, team: sd.team, side: i, userId: m.userId, look: m.look, crest: crest(sd.team) }))); }
 const actorOf = userId => Math.max(0, actorList.findIndex(a => a.userId === userId));
 const names = sd => sd.members.map(m => m.username).join(' & ');
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -173,7 +173,8 @@ function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<'
 function connect() {
   sock = io('/aurex-pen', { query: REP ? { mode: 'reporter' } : {}, transports: ['websocket', 'polling'], reconnection: true, reconnectionDelay: 500, reconnectionDelayMax: 3000 });
   sock.on('connect_error', e => { text('bootMsg', e && /AUTH/.test(e.message) ? 'Please sign in to AUREX first.' : 'Connection problem: ' + (e && e.message)); if (e && /AUTH/.test(e.message)) { $('bootLink').hidden = false; sock.close(); } });
-  sock.on('connect', () => { text('conn', ''); syncClock(); });
+  sock.on('connect', () => { text('conn', ''); syncClock(); if (!REP && window.AurexLook) sock.emit('look', AurexLook.get()); });
+  if (window.AurexLook) AurexLook.onSave = l => sock.emit('look', l);
   sock.on('disconnect', () => { if (phase !== 'end' && phase !== 'menu') text('conn', REP ? 'Connection lost — reconnecting…' : 'Connection lost — reconnecting… (you have 60 s)'); });
   sock.on('hello', d => { if (REP) return repHello(d); myTeam = d.team; uid = d.user.id; setScreen('scrHome'); if (d.team) { text('myTeamName', d.team.name); text('myPlayer', d.user.username); $('myCrest').src = crest(d.team); } else { text('myTeamName', 'No active team'); text('myPlayer', d.user.username); } text('homeErr', d.error || ''); ['bQuick', 'bCreate', 'bJoin'].forEach(b => { $(b).disabled = !!d.error; });
     // coming from the cup page ("Enter match"): go straight into the announced room, once
