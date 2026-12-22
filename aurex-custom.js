@@ -10,15 +10,17 @@ const TABS = {
   Body: [['height', 'Height', 'range', [0.95, 1.06]], ['build', 'Build', 'range', [0.9, 1.14]]],
   Gear: [['boot', 'Boots', 'sw', ['#14161c', '#f2f3f5', '#c6ff00', '#ff6a00', '#2d5bff', '#ff3d8b', '#d4af37']], ['glove', 'Keeper gloves', 'sw', ['#f3f5f8', '#14161c', '#c6ff00', '#ff6a00', '#2d5bff']], ['band', 'Headband', 'sw', ['none', '#ffffff', '#14161c', '#d5122f', '#2d5bff']], ['wrist', 'Wristbands', 'sw', ['none', '#ffffff', '#14161c', '#d5122f', '#c6ff00']], ['captain', 'Captain armband', 'sel', [['', 'No'], ['1', 'Yes']]]]
 };
-const css = `#cz{position:fixed;inset:0;z-index:9999;background:#0a1028;color:#fff;display:flex;font:15px system-ui,sans-serif}#cz canvas{flex:1;min-width:0;min-height:0;touch-action:none}#cz aside{width:min(380px,100%);padding:16px;overflow:auto;background:#111a3d}#cz button{background:#1d2a5c;color:#fff;border:0;border-radius:8px;padding:8px 12px;cursor:pointer}#cz button.on{background:#f5c84a;color:#111}#cz label{display:block;margin:14px 0 6px;opacity:.8}#cz input[type=text],#cz input[type=number],#cz select,#cz input[type=range]{width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:0}#cz .r{display:flex;flex-wrap:wrap;gap:6px}#cz .sw{width:34px;height:34px;padding:0;border:2px solid #fff3}#cz .sw.on{border:3px solid #f5c84a}@media(max-width:700px){#cz{flex-direction:column}#cz canvas{flex:0 0 42%}#cz aside{width:100%;flex:1;box-sizing:border-box}}`;
 const col = v => parseInt(v.slice(1), 16);
 window.AurexLook = { get: () => look, onSave: null };
 function open() {
-  const el = document.createElement('div'); el.id = 'cz'; el.innerHTML = `<style>${css}</style><canvas></canvas><aside><h2>PLAYER CUSTOMIZE</h2><div class="r" id="czT"></div><div id="czB"></div><p class="r"><button id="czS" class="on">Save</button><button id="czR">Reset</button><button id="czX">Close</button></p></aside>`; document.body.appendChild(el);
-  const d = { ...look }; let tab = 'Shirt', person = null, yaw = 0.4, drag = null, zoom = false, raf = 0, timer = 0, R = null, scene, cam;
+  if (document.getElementById('cz')) return;
+  const el = document.createElement('div'); el.id = 'cz';
+  el.innerHTML = '<header><h2><small>AUREX ELITE</small>PLAYER CUSTOMIZE</h2><button id="czN">🎲 Random</button><button id="czR">Reset</button><button id="czX">Cancel</button><button id="czS" class="gold">Save</button></header><div class="stage"><canvas></canvas><div class="views"></div></div><aside><div class="tabs"></div><div class="body"></div></aside>';
+  document.body.appendChild(el);
+  const d = { ...look }; let tab = 'Shirt', view = 'Body', person = null, yaw = 0.4, drag = null, raf = 0, timer = 0, R = null, scene, cam;
   const cv = el.querySelector('canvas');
   try {
-    R = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); R.outputEncoding = THREE.sRGBEncoding; R.setClearColor(0x0a1028);
+    R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); R.outputEncoding = THREE.sRGBEncoding; R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(32, 1, 0.1, 30);
     scene.add(new THREE.HemisphereLight(0xffffff, 0x334466, 0.8)); const sun = new THREE.DirectionalLight(0xffffff, 0.8); sun.position.set(2, 3, 4); scene.add(sun);
   } catch (_) {}
@@ -33,21 +35,33 @@ function open() {
     raf = requestAnimationFrame(frame); if (!R || !person) return;
     const w = cv.clientWidth, h = cv.clientHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
     PenPeople.setPose(person, PenPeople.poses.idle(t / 1000)); PenPeople.animFace(person, t / 1000); person.rotation.y = yaw;
-    const y = zoom ? 1.74 * (d.height || 1) : 1; cam.position.set(0, y, zoom ? 1.15 : 4); cam.lookAt(0, y, 0); R.render(scene, cam);
+    const face = view === 'Face', back = view === 'Back', y = face ? 1.74 * (d.height || 1) : back ? 1.35 : 0.98; cam.position.set(0, y, face ? 1.15 : back ? 2.2 : Math.max(4.4, 2.6 / cam.aspect)); cam.lookAt(0, y, 0); R.render(scene, cam);
   }
+  const make = (tag, parent, text) => { const n = document.createElement(tag); if (text != null) n.textContent = text; parent.appendChild(n); return n; };
+  const look_at = v => { view = v; yaw = v === 'Back' ? Math.PI : v === 'Face' ? 0 : 0.4; };
+  const ICON = { Shirt: '👕', Face: '🙂', Body: '📏', Gear: '👟' };
   function ui() {
-    const T = el.querySelector('#czT'), B = el.querySelector('#czB'); T.textContent = ''; B.textContent = '';
-    const make = (tag, parent, text) => { const n = document.createElement(tag); if (text != null) n.textContent = text; parent.appendChild(n); return n; };
-    Object.keys(TABS).forEach(k => { const b = make('button', T, k); b.className = k === tab ? 'on' : ''; b.onclick = () => { tab = k; zoom = k === 'Face'; yaw = zoom ? 0 : 0.4; ui(); }; });
+    const T = el.querySelector('.tabs'), B = el.querySelector('.body'), V = el.querySelector('.views'); T.textContent = ''; B.textContent = ''; V.textContent = '';
+    Object.keys(TABS).forEach(k => { const b = make('button', T, ICON[k] + ' ' + k); b.className = k === tab ? 'on' : ''; b.onclick = () => { tab = k; look_at(k === 'Face' ? 'Face' : 'Body'); ui(); }; });
+    ['Body', 'Face', 'Back'].forEach(v => { const b = make('button', V, v); b.className = v === view ? 'on' : ''; b.onclick = () => { look_at(v); ui(); }; });
     const set = (k, v) => { d[k] = v; if (/^(c1|c2|shorts|socks|shirt)$/.test(k)) d.kit = '1'; clearTimeout(timer); timer = setTimeout(build, 120); };
     TABS[tab].forEach(([k, label, type, opt]) => {
-      make('label', B, label);
-      if (type === 'sw') { const row = make('div', B); row.className = 'r'; opt.forEach(c => { const b = make('button', row, c === 'none' ? '✕' : ''); b.className = 'sw' + (d[k] === c ? ' on' : ''); if (c !== 'none') b.style.background = c; b.onclick = () => { set(k, c); ui(); }; }); return; }
-      const i = make(type === 'sel' ? 'select' : 'input', B);
-      if (type === 'sel') opt.forEach(([v, n]) => { make('option', i, n).value = v; }); else i.type = type;
+      const card = make('div', B); card.className = 'card'; make('label', card, label);
+      if (type === 'sw' || type === 'sel') {
+        const row = make('div', card); row.className = 'r';
+        (type === 'sw' ? opt.map(c => [c, c === 'none' ? '✕' : '']) : opt).forEach(([v, n]) => {
+          const b = make('button', row, n), on = (d[k] || (type === 'sel' ? opt[0][0] : '')) === v;
+          b.className = (type === 'sw' ? 'sw ' : '') + (on ? 'on' : ''); if (type === 'sw' && v !== 'none') { b.style.background = v; b.title = v; }
+          b.onclick = () => { set(k, v); const y = B.scrollTop; ui(); B.scrollTop = y; };
+        });
+        if (type === 'sw' && !/band|wrist/.test(k)) { const c = make('input', row); c.type = 'color'; c.title = 'Any colour'; c.value = d[k] || opt[0]; c.oninput = () => set(k, c.value); }
+        return;
+      }
+      const i = make('input', card); i.type = type;
       if (type === 'range') { i.min = opt[0]; i.max = opt[1]; i.step = 0.01; }
-      if (k === 'name') i.maxLength = 12;
+      if (k === 'name') { i.maxLength = 12; i.placeholder = 'YOUR NAME'; }
       i.value = d[k] != null ? d[k] : type === 'color' ? opt : type === 'range' ? 1 : '';
+      i.onfocus = () => { if (k === 'name' || k === 'num') look_at('Back'); };
       i.oninput = () => set(k, k === 'num' ? i.value.replace(/\D/g, '').slice(0, 2) : i.value);
     });
   }
@@ -56,6 +70,7 @@ function open() {
   cv.onpointermove = e => { if (drag != null) { yaw += (e.clientX - drag) * 0.012; drag = e.clientX; } };
   el.addEventListener('keydown', e => e.stopPropagation());
   el.querySelector('#czX').onclick = close;
+  el.querySelector('#czN').onclick = () => { const any = a => a[Math.random() * a.length | 0]; TABS.Face.concat(TABS.Gear).forEach(([k, , type, opt]) => { if (type === 'sw') d[k] = any(opt); else if (type === 'sel') d[k] = any(opt)[0]; }); ui(); build(); };
   el.querySelector('#czR').onclick = () => { Object.keys(d).forEach(k => delete d[k]); ui(); build(); };
   el.querySelector('#czS').onclick = () => { look = { ...d }; try { localStorage.setItem(KEY, JSON.stringify(look)); } catch (_) {} if (window.AurexLook.onSave) window.AurexLook.onSave(look); close(); };
   ui(); build(); raf = requestAnimationFrame(frame);
