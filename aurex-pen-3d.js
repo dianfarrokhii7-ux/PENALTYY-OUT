@@ -434,7 +434,8 @@ function trophyShow(on) { if (on && !trophy) { try { trophy = makeTrophy(); line
  * slow motion with a broadcast director: run-up chase cam → boot-and-ball side cam at contact → goal-line tracking cam → net cam (goals) → reaction cam. */
 function recStart() { S.rec = { t0: S.now(), frames: [], events: [], lastT: -1e9, runAt: 0, strikeAt: 0 }; }
 function recFrame(nowT) {
-  const r = S.rec; if (!r || S.replay || nowT - r.lastT < 14 || r.frames.length > 1500) return; r.lastT = nowT;
+  const r = S.rec; if (!r || S.replay || nowT - r.lastT < 14) return; r.lastT = nowT;
+  if (r.frames.length > 1500) r.frames.splice(0, 200);
   const sh = actors[S.shooter], kp = actors[S.keeper]; if (!sh || !kp) return; const bq = ballMesh.quaternion, g = kp.userData.gk, o = sh.userData.out;
   r.frames.push({ t: (nowT - r.t0) / 1000, sx: sh.position.x, sz: sh.position.z, sry: sh.rotation.y, sp: Float32Array.from(o.userData.pose), kx: kp.position.x, ky: kp.position.y, kz: kp.position.z, krz: kp.rotation.z, kgy: g.position.y, kp: Float32Array.from(g.userData.pose), bx: ballMesh.position.x, by: ballMesh.position.y, bz: ballMesh.position.z, bq: [bq.x, bq.y, bq.z, bq.w], sI: S.shooter, kI: S.keeper });
 }
@@ -462,15 +463,15 @@ Gfx.startReplay = (samples, speed, camMode) => {
   const t0 = rec.t0, ts = (rec.strikeAt - t0) / 1000, tr = (rec.runAt - t0) / 1000, F = rec.frames, bb = (rec === S.rec ? S.ballBuf : rec.ballBuf || []).filter(Boolean);
   const tb = bb.length ? ts + bb[bb.length - 1][0] : ts + 1.2, lastB = bb.length ? bb[bb.length - 1] : null;
   const goal = !!lastB && lastB[3] < -0.05 && Math.abs(lastB[1]) < C.HALF_W + 0.15 && lastB[2] < C.BAR_H + 0.15;
-  const tStart = Math.max(F[0].t, tr - 0.55), tEnd = Math.min(F[F.length - 1].t, tb + (goal ? 2.1 : 1.7));
-  const prof = [[tStart, 0.8], [ts - 0.5, 0.8], [ts - 0.3, 0.45], [ts - 0.12, 0.14], [ts - 0.03, 0.1], [ts + 0.12, 0.1], [ts + 0.3, 0.3], [ts + 0.55, 0.42], [tb - 0.35, 0.42], [tb - 0.15, 0.2], [tb + 0.2, 0.2], [tb + 0.5, 0.75], [tEnd, 0.9]];
+  const tStart = Math.max(F[0].t, tr - 0.55), hitI = bb.findIndex((p, i) => i > 0 && (p[3] <= 0 || p[3] > bb[i - 1][3] + 0.02)), te = hitI > 0 ? ts + bb[hitI][0] : tb, tEnd = Math.min(F[F.length - 1].t, te + 1.4);
+  const prof = [[tStart, 1], [ts - 0.3, 0.6], [ts - 0.1, 0.22], [ts + 0.1, 0.22], [ts + 0.3, 0.45], [te - 0.15, 0.35], [te + 0.25, 0.35], [te + 0.6, 0.8], [tEnd, 0.9]];
   for (let i = 1; i < prof.length; i++) prof[i][0] = Math.max(prof[i][0], prof[i - 1][0] + 0.002);
-  const cutFoot = ts - 0.4, cutFlight = ts + 0.24, cutNet = goal ? Math.max(cutFlight + 0.25, tb - 0.12) : 1e9, cutReact = goal ? tb + 0.75 : tb + 0.3;
-  const pts = []; F.forEach(f => { if (f.t >= ts - 0.02 && f.t <= tb + 0.05) pts.push(new THREE.Vector3(f.bx, f.by, f.bz)); });
+  const cutFoot = ts - 0.4, cutFlight = ts + 0.24, cutNet = Math.max(cutFlight + 0.1, te - 0.12), cutReact = te + (goal ? 0.75 : 0.9);
+  const pts = []; F.forEach(f => { if (f.t >= ts - 0.02 && f.t <= te + 0.05) pts.push(new THREE.Vector3(f.bx, f.by, f.bz)); });
   if (rplTube) { scene.remove(rplTube); rplTube.geometry.dispose(); rplTube = null; }
   if (pts.length > 6) { const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.min(140, pts.length * 3), 0.016, 6, false); rplTube = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xf5c84a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); rplTube.material.userData.lin = true; rplTube.geometry.setDrawRange(0, 0); rplTube.frustumCulled = false; scene.add(rplTube); }
   netHits.length = 0; netBack.geometry.attributes.position.needsUpdate = true;
-  S.replay = { rec, t: tStart, tStart, tEnd, ts, tb, goal, base, profile: prof, cuts: [cutFoot, cutFlight, cutNet, cutReact], shot: '', shotT0: tStart, evI: 0, lastNow: S.now(), cam: camMode || null, pts, sI: F[0].sI, kI: F[0].kI };
+  S.replay = { rec, t: tStart, tStart, tEnd, ts, tb: te, goal, base, profile: prof, cuts: [cutFoot, cutFlight, cutNet, cutReact], shot: '', shotT0: tStart, evI: 0, lastNow: S.now(), cam: camMode || null, pts, sI: F[0].sI, kI: F[0].kI };
   const d = rplDom(); d.classList.add('on'); rplWipe();
 };
 Gfx.stopReplay = (silent) => {
@@ -483,7 +484,7 @@ Gfx.stopReplay = (silent) => {
 Gfx.isReplaying = () => !!S.replay;
 function replayShot(r, t, f) {
   const id = t < r.cuts[0] ? 'run' : t < r.cuts[1] ? 'foot' : t < r.cuts[2] ? 'flight' : t < r.cuts[3] ? 'net' : 'react';
-  return r.goal || id !== 'net' ? id : 'flight';
+  return r.goal || id !== 'net' ? id : 'save';
 }
 const rpP = new THREE.Vector3(), rpL = new THREE.Vector3();
 function replayFrame(nowT, nowP) {
@@ -491,7 +492,7 @@ function replayFrame(nowT, nowP) {
   const rate = replayRate(r, r.t); r.t += real * rate; if (r.t >= r.tEnd) { Gfx.stopReplay(); return; }
   const t = r.t, { a, b, k, i: fi } = frameAt(F, t), sh = actors[a.sI], kp = actors[a.kI]; if (!sh || !kp) { Gfx.stopReplay(); return; }
   sh.visible = kp.visible = true; sh.userData.out.visible = true; sh.userData.gk.visible = false; kp.userData.out.visible = false; kp.userData.gk.visible = true; actors.forEach((x, i) => { if (i !== a.sI && i !== a.kI) x.visible = false; });
-  sh.position.set(lerp(a.sx, b.sx, k), 0, lerp(a.sz, b.sz, k)); sh.rotation.y = lerpAng(a.sry, b.sry, k);
+  sh.position.set(lerp(a.sx, b.sx, k), 0, lerp(a.sz, b.sz, k)); sh.rotation.set(0, lerpAng(a.sry, b.sry, k), 0);
   for (let i = 0; i < a.sp.length; i++) _pa[i] = lerp(a.sp[i], b.sp[i], k); PPL.applyArr(sh.userData.out, _pa);
   kp.position.set(lerp(a.kx, b.kx, k), lerp(a.ky, b.ky, k), lerp(a.kz, b.kz, k)); kp.rotation.set(0, 0, lerp(a.krz, b.krz, k)); kp.userData.gk.position.y = lerp(a.kgy, b.kgy, k);
   for (let i = 0; i < a.kp.length; i++) _pb[i] = lerp(a.kp[i], b.kp[i], k); PPL.applyArr(kp.userData.gk, _pb);
@@ -515,6 +516,7 @@ function replayFrame(nowT, nowP) {
   else if (shot === 'foot') { rpP.set(lerp(3.2, 2.5, ease(u)), lerp(0.36, 0.5, ease(u)), 11.45); rpL.set(-0.12, 0.28, 11.0); fov = 24; }
   else if (shot === 'flight') { rpP.set(5.6, 1.2, -2.8); rpL.set(bx * 0.6, lerp(0.9, Math.max(by, 0.5), 0.6), lerp(2.2, bz, 0.65)); fov = 40; }
   else if (shot === 'net') { rpP.set(0.9 + bx * 0.2, 1.15, -4.4); rpL.set(bx * 0.85, Math.max(0.5, by), Math.max(bz, -1.9)); fov = 36; }
+  else if (shot === 'save') { rpP.set(a.kx * 0.5 + 3.0, 1.35, 4.4); rpL.set((a.kx + bx) / 2, Math.max(0.7, (by + a.ky) / 2), Math.max(0, bz * 0.5)); fov = 38; }
   else if (r.goal) { rpP.set(a.sx + 1.7, 1.5, a.sz + 3.4); rpL.set(a.sx, 1.32, a.sz); fov = 32; }
   else { rpP.set(a.kx - 2.4, 1.5, a.kz + 3.6); rpL.set(a.kx, 0.95, a.kz); fov = 34; }
   rpP.x += hh; rpP.y += hv;
@@ -550,7 +552,7 @@ function placeActors(tNow, nowT) {
   const hold = run && run.pf != null && nowT < run.fr;
   let px = lerp(RUN_START[0], RUN_END[0], pathF), pz = lerp(RUN_START[1], RUN_END[1], pathF), dist = pathF * RUN_LEN;
   if (sAfter > 0) { const adv = Math.min(0.7, sAfter * 1.4); pz -= adv; px += adv * 0.12; dist += adv; }
-  sh.position.set(px, 0, pz);
+  sh.position.set(px, 0, pz); sh.rotation.set(0, 0, 0);
   const goalAng = Math.atan2(0 - px, 0 - pz), pathAng = Math.atan2(RUN_END[0] - RUN_START[0], RUN_END[1] - RUN_START[1]);
   sh.rotation.y = lerp(pathAng, goalAng, ease(clamp((p - 0.55) / 0.35, 0, 1)));
   let shPose;
@@ -632,13 +634,13 @@ function gait(dist, amp) { const a = clamp(amp, 0.25, 1.1); return PPL.gait(dist
 function cerPose(st, t, holding) {
   const amp = clamp(st.speed / 2.4, 0.3, 1.25);
   switch (st.pose) {
-    case 'walk': { const p = gait(st.dist, amp); if (holding) { p.aLx = -1.0; p.aRx = -1.0; p.aLz = 0.28; p.aRz = 0.28; p.eL = 1.25; p.eR = 1.25; } return p; }
+    case 'walk': { const p = gait(st.dist, amp); if (holding) { p.aLx = -0.45; p.aRx = -0.45; p.aLz = -0.34; p.aRz = -0.34; p.eL = 1.25; p.eR = 1.25; p.ty = 0; p.cy = 0; p.tz = 0; } return p; }
     case 'idle': return { hipY: 0.98 + Math.sin(t * 1.8) * 0.004, tx: 0.03, aLz: 0.1, aRz: 0.1, aLx: Math.sin(t * 1.3) * 0.02, aRx: -Math.sin(t * 1.3) * 0.02 };
     case 'attention': return { hipY: 0.985 + Math.sin(t * 1.7) * 0.003, tx: -0.02, aLz: 0.09, aRz: 0.09, eL: 0.15, eR: 0.15 };
     case 'wave': return { hipY: 0.985, tx: -0.03, aLz: 0.09, aRz: 2.35 + Math.sin(t * 7) * 0.22, eR: 0.35 + (Math.sin(t * 7) + 1) * 0.18, eL: 0.15 };
     case 'ready': return poses.ready(t);
     case 'stand': return poses.stand(t);
-    case 'hold': return { hipY: 0.98, aLx: -1.05, aRx: -1.05, aLz: 0.28, aRz: 0.28, eL: 1.25, eR: 1.25, tx: 0.02 };
+    case 'hold': return { hipY: 0.98, aLx: -0.45, aRx: -0.45, aLz: -0.34, aRz: -0.34, eL: 1.25, eR: 1.25, tx: 0.02 };
     case 'place': return { hipY: 0.86, tx: 0.95, aLx: -1.5, aRx: -1.5, aLz: 0.3, aRz: 0.3, eL: 0.3, eR: 0.3, lLx: -0.35, lRx: 0.35, kLx: 0.5, kRx: 0.2 };
     case 'whistle': return { ...poses.whistle(), hipY: 0.98 };
     case 'toss': return { hipY: 0.98, aRx: -1.9, aRz: 0.25, eR: 0.5, hx: -0.2, aLx: -0.6, eL: 1.2, aLz: 0.2 };
@@ -699,7 +701,7 @@ function fpUpdate(nowT, dt) {
   ars.forEach((a, k) => { const s = FP.arAt(L, k, ts); a.position.set(s.x, 0, s.z); a.rotation.y = s.yaw; setPose(a, cerPose(s, tSec + k, false)); });
   { const n = FP.stepsBetween(f.lastRef || 0, rs.dist); f.lastRef = rs.dist; if (n > 0 && !f.first) f.steps.push({ i: -1, n, x: rs.x, z: rs.z, local: false }); }
   const bl = FP.ballAt(L, ts);
-  if (bl.held) ballMesh.position.set(rs.x + Math.sin(rs.yaw) * 0.34, 1.02, rs.z + Math.cos(rs.yaw) * 0.34); else ballMesh.position.set(bl.x, bl.y, bl.z);
+  if (bl.held) { ref.updateMatrixWorld(true); const u = ref.userData; u.aL.el.localToWorld(ballMesh.position.set(0, -0.33, 0)); ballMesh.position.add(u.aR.el.localToWorld(spin.set(0, -0.33, 0))).multiplyScalar(0.5); } else ballMesh.position.set(bl.x, bl.y, bl.z);
   ballMesh.visible = true; ballShadow.visible = !bl.held; ballShadow.position.set(ballMesh.position.x, 0.012, ballMesh.position.z); ballShadow.scale.setScalar(1); ballShadow.material.opacity = 0.4;
   S.ball.x = bl.held ? 0 : bl.x; S.ball.y = C.BR; S.ball.z = bl.held ? C.SPOT_Z : bl.z;
   const cu = (ts - 75.4) / 1.8; if (cu > 0 && cu < 1) { coinMesh.visible = true; coinMesh.position.set(rs.x + Math.sin(rs.yaw) * 0.45, 1.45 + Math.sin(cu * PI) * 2.3, rs.z + Math.cos(rs.yaw) * 0.45); coinMesh.rotation.set(cu * 38, 0, 0.3); } else coinMesh.visible = false;

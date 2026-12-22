@@ -386,11 +386,13 @@ function onResult(d) {
   (d.cards || []).forEach((c, i) => later(500 + i * 1700, () => flashCard(c.who, c.who === 'shooter' ? sName : kName)));
   const sub = verdict ? `<small>VAR · ${esc(verdict.headline)}</small>` : '';
   if (final === 'retake') { banner('RETAKE' + sub, '#ffd23f', 2400); Gfx.react('retake', sa, ka); return; }
-  if (final === 'goal') { banner('GOAL!' + sub, '#41e0a0', 2600); Gfx.react('goal', sa, ka); Gfx.crowdCheer(true); Snd.roar(true); later(900, () => { const rs = ballAll.filter(Boolean); if (rs.length > 8) { Gfx.startReplay(rs, REP ? repSpeed() : 0.3, 'goalcam'); if (REP) repReplayUI(); } }); }
+  if (final === 'goal') { banner('GOAL!' + sub, '#41e0a0', 2600); Gfx.react('goal', sa, ka); Gfx.crowdCheer(true); Snd.roar(true); }
   else if (final === 'save') { banner('SAVED!' + sub, '#5b95ff', 2400); Gfx.react('save', sa, ka); Snd.roar(false); }
   else if (final === 'post') { banner('OFF THE POST!' + sub, '#ffd23f', 2400); Gfx.react('miss', sa, ka); Snd.roar(false); }
   else { banner((d.timeout ? 'TOO SLOW!' : 'MISSED!') + sub, '#ff6b86', 2400); Gfx.react('miss', sa, ka); }
   text('hint', '');
+  // every finished kick (goal, save, post, miss) gets a replay
+  later(1200, () => { const rs = ballAll.filter(Boolean); if (rs.length > 8) { Gfx.startReplay(rs, REP ? repSpeed() : 0.3, 'goalcam'); if (REP) repReplayUI(); } });
   Snd.heart(false); Snd.crowd(0.35, 0.8); if (final === 'post' || (final === 'save' && $('hud').classList.contains('sd'))) later(350, () => Snd.gasp());
   later(2300, () => { if (phase === 'result') $('hud').classList.remove('hot'); });
 }
