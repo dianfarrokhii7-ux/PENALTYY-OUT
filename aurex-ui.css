@@ -227,3 +227,36 @@ a.tlink.inline{display:inline-flex;align-items:center;gap:8px}a.tlink.inline:hov
 .lg-legend{display:flex;flex-wrap:wrap;gap:8px 18px;padding:12px 18px;font-size:13px;color:var(--silver);border-top:1px solid var(--line2);background:rgba(0,0,0,.2)}
 .lg-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}.lg-dot.q{background:var(--good)}.lg-dot.o{background:var(--bad)}
 @media (max-width:560px){.lg-table td,.lg-table th{padding:8px 5px}.lg-crest{width:38px;height:38px}.lg-team{min-width:150px}.lg-table td:nth-child(2){position:sticky;left:0;background:#0a1638;z-index:1}}
+
+/* ---- phones: cup table and play-off bracket fit the screen, no sideways scroll ---- */
+@media (max-width:600px){
+.lg-scroll{overflow:visible}
+.lg .lg-table{display:block;min-width:0}
+.lg-table thead{display:none}
+.lg-table tbody{display:block}
+.lg .lg-table tbody tr{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:center;row-gap:8px;padding:10px 8px;border-bottom:1px solid var(--line);border-left:4px solid var(--good)}
+.lg .lg-table tbody tr.lg-out{border-left-color:var(--bad)}
+.lg .lg-table tbody tr.lg-first{border-left-color:var(--gold);background:linear-gradient(90deg,rgba(232,184,74,.16),transparent 70%)}
+.lg .lg-table tbody tr:last-child{border-bottom:0}
+.lg .lg-scroll .lg-table tbody td{display:block;position:static;min-width:0;width:auto;padding:0;border:0;background:none;font-size:15px}
+.lg .lg-scroll .lg-table tbody td:nth-child(1){grid-area:1/1}
+.lg .lg-scroll .lg-table tbody td:nth-child(2){grid-area:1/2/2/7;padding-inline:4px}
+.lg .lg-scroll .lg-table tbody td:nth-child(10){grid-area:1/7}
+.lg .lg-scroll .lg-table tbody td:nth-child(n+3):nth-child(-n+9){grid-row:2}
+.lg-table td:nth-child(n+3):nth-child(-n+9)::before{display:block;font-size:11px;font-weight:600;color:var(--silver2)}
+.lg-table td:nth-child(3)::before{content:"P"}
+.lg-table td:nth-child(4)::before{content:"W"}
+.lg-table td:nth-child(5)::before{content:"D"}
+.lg-table td:nth-child(6)::before{content:"L"}
+.lg-table td:nth-child(7)::before{content:"GF"}
+.lg-table td:nth-child(8)::before{content:"GA"}
+.lg-table td:nth-child(9)::before{content:"GD"}
+.lg .lg-team{min-width:0;gap:8px}
+.lg-names{overflow-wrap:anywhere;text-align:left}
+.lg-en{font-size:15px;line-height:1.25}
+.lg-pts{min-width:0;padding:4px 9px}
+.bkwrap{overflow:visible;padding:12px}
+.bk{flex-direction:column;min-width:0;gap:20px}
+.bk-col{min-width:0}
+.bk-col .bk-card::before,.bk-col .bk-card::after,.bk-col.semis::after{display:none}
+}
