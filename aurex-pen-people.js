@@ -169,8 +169,14 @@ function shirtTex(kit, crestImg, o) {
   if (!crestImg) shirtCache.set(key, t); return t;
 }
 function backDecal(name, num, fg) {
-  const t = ctex(256, 256, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 36px "Bahnschrift","Arial Narrow",system-ui,sans-serif'; g.fillText(String(name).toUpperCase().slice(0, 12), w / 2, 36); g.font = '800 160px "Bahnschrift","Arial Narrow",system-ui,sans-serif'; g.fillText(String(num), w / 2, 150); });
-  const geo = new T.PlaneGeometry(0.30, 0.34, 14, 1), pa = geo.attributes.position; for (let i = 0; i < pa.count; i++) { const x = pa.getX(i); pa.setZ(i, 0.0035 + (0.112 * (1 - Math.sqrt(Math.max(0, 1 - Math.pow(x / 0.19, 2)))))); }
+  const t = ctex(256, 320, (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.fillStyle = fg; g.strokeStyle = String(fg).toLowerCase() === '#ffffff' ? '#0a1028' : '#ffffff';
+    const put = (s, font, y, lw) => { g.font = font; g.lineWidth = lw; g.strokeText(s, w / 2, y, w - 16); g.fillText(s, w / 2, y, w - 16); };
+    put(String(name).toUpperCase().slice(0, 12), '800 50px "Bahnschrift","Arial Narrow",system-ui,sans-serif', 44, 6); put(String(num), '800 210px "Bahnschrift","Arial Narrow",system-ui,sans-serif', 195, 10);
+  });
+  // wrap the print onto the outside of the back: follow the shirt's radius at every height (same profile as the torso, depth x0.58)
+  const R = [[0.16, 0.166], [0.27, 0.184], [0.37, 0.203], [0.45, 0.214], [0.51, 0.214]], rad = y => { let i = 0; while (i < R.length - 2 && y > R[i + 1][0]) i++; return lerp(R[i][1], R[i + 1][1], clamp((y - R[i][0]) / (R[i + 1][0] - R[i][0]), 0, 1)); };
+  const geo = new T.PlaneGeometry(0.27, 0.34, 18, 16), pa = geo.attributes.position; for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), r = rad(pa.getY(i) + 0.33); pa.setZ(i, 0.58 * Math.sqrt(Math.max(0, r * r - x * x)) + 0.006); }
   geo.rotateY(PI); geo.computeVertexNormals();
   const m = new T.Mesh(geo, new T.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.material.userData.lin = true; return m;
 }

@@ -27,7 +27,7 @@ function open() {
   function build() {
     if (!R) return; if (person) { scene.remove(person); person.traverse(m => { if (m.geometry) m.geometry.dispose(); }); }
     const kit = d.kit ? { shirt: d.shirt || 'plain', c: [d.c1 || '#d5122f', d.c2 || '#ffffff'], trim: d.c2 || '#ffffff', shorts: col(d.shorts || '#15171d'), socks: col(d.socks || '#d5122f') } : { shirt: 'plain', c: ['#1d3fbf', '#ffffff'], trim: '#ffffff', shorts: 0x15171d, socks: 0x1d3fbf };
-    person = PenPeople.make({ name: d.name || 'PLAYER', num: d.num || 10, kit, numColor: '#ffffff', look: d });
+    person = PenPeople.make({ name: d.name || 'PLAYER', num: d.num || 10, kit, numColor: parseInt(kit.c[0].slice(1, 3), 16) * 0.3 + parseInt(kit.c[0].slice(3, 5), 16) * 0.59 + parseInt(kit.c[0].slice(5), 16) * 0.11 > 150 ? '#10204a' : '#ffffff', look: d });
     person.traverse(m => { [].concat(m.material || []).forEach(x => { if (x.map) { x.map.encoding = THREE.sRGBEncoding; x.map.needsUpdate = true; } }); });
     scene.add(person);
   }
@@ -35,7 +35,7 @@ function open() {
     raf = requestAnimationFrame(frame); if (!R || !person) return;
     const w = cv.clientWidth, h = cv.clientHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
     PenPeople.setPose(person, PenPeople.poses.idle(t / 1000)); PenPeople.animFace(person, t / 1000); person.rotation.y = yaw;
-    const face = view === 'Face', back = view === 'Back', y = face ? 1.74 * (d.height || 1) : back ? 1.35 : 0.98; cam.position.set(0, y, face ? 1.15 : back ? 2.2 : Math.max(4.4, 2.6 / cam.aspect)); cam.lookAt(0, y, 0); R.render(scene, cam);
+    const face = view === 'Face', back = view === 'Back', y = face ? 1.74 * (d.height || 1) : back ? 1.35 : 0.98; cam.position.set(0, y, face ? 1.15 : back ? 2.7 : Math.max(4.4, 2.6 / cam.aspect)); cam.lookAt(0, y, 0); R.render(scene, cam);
   }
   const make = (tag, parent, text) => { const n = document.createElement(tag); if (text != null) n.textContent = text; parent.appendChild(n); return n; };
   const look_at = v => { view = v; yaw = v === 'Back' ? Math.PI : v === 'Face' ? 0 : 0.4; };
@@ -61,7 +61,7 @@ function open() {
       if (type === 'range') { i.min = opt[0]; i.max = opt[1]; i.step = 0.01; }
       if (k === 'name') { i.maxLength = 12; i.placeholder = 'YOUR NAME'; }
       i.value = d[k] != null ? d[k] : type === 'color' ? opt : type === 'range' ? 1 : '';
-      i.onfocus = () => { if (k === 'name' || k === 'num') look_at('Back'); };
+      i.onfocus = () => { if (k === 'name' || k === 'num') { look_at('Back'); el.querySelectorAll('.views button').forEach(b => { b.className = b.textContent === 'Back' ? 'on' : ''; }); } };
       i.oninput = () => set(k, k === 'num' ? i.value.replace(/\D/g, '').slice(0, 2) : i.value);
     });
   }
