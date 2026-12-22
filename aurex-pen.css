@@ -375,3 +375,11 @@ body.rep #role{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 104px)}body.r
 #sbinfo .sbl,#sbinfo .modetag{flex:none}
 @media (max-width:760px),(max-height:520px){#sbinfo{flex-direction:row;justify-content:center;margin-top:0}#sdTag{top:calc(env(safe-area-inset-top,0px) + var(--w)*.247 + 24px)}}
 .sbt .tn{white-space:normal;line-height:1.06;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+
+/* ---- desktop only: scoreboard sits a little lower */
+@media (min-width:761px) and (min-height:521px) and (pointer:fine){
+#sb{top:calc(26px - var(--w)*.151)}
+#sdTag{top:calc(var(--w)*.247 + 60px)}
+#var{top:calc(var(--w)*.25 + 54px)}
+#callbox{top:calc(var(--w)*.25 + 64px)}
+}
