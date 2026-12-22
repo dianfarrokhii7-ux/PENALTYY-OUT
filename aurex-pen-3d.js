@@ -332,7 +332,7 @@ Gfx.setActors = function (list) {
     const prim = hex(other.c[0]);
     const kc = KEEPER_COLORS.map(hex).find(c => Math.abs(lum(c) - lum(prim)) > 60 && Math.abs(lum(c) - lum(hex(kit.c[0]))) > 40) || hex(KEEPER_COLORS[0]);
     const out = makePerson({ look: lk, name: nm, num: +lk.num || 10 - (i % 2) * 1, kit, crest: info.crest, numColor: lum(hex(kit.c[0])) > 150 ? '#10204a' : '#ffffff' });
-    const gk = makePerson({ look: { ...lk, sleeve: '' }, name: nm, num: +lk.num || 1, kit: { ...kit, shirt: 'plain', trim: '#222222', shorts: 0x15171d, socks: kc, c: [`#${kc.toString(16).padStart(6, '0')}`, '#222222'] }, keeper: true, keeperShirt: kc, glove: 0xf3f5f8, numColor: '#101010', boot: 0xeeeeee });
+    const gk = makePerson({ look: { ...lk, sleeve: '' }, name: nm, num: +lk.num || 1, kit: lk.kit ? kit : { ...kit, shirt: 'plain', trim: '#222222', shorts: 0x15171d, socks: kc, c: [`#${kc.toString(16).padStart(6, '0')}`, '#222222'] }, keeper: true, keeperShirt: lk.kit ? hex(kit.c[0]) : kc, glove: 0xf3f5f8, numColor: '#101010', boot: 0xeeeeee });
     const g = new THREE.Group(); g.add(out, gk); g.userData = { out, gk, info }; g.visible = false; scene.add(g); actors.push(g);
   });
   ref = makePerson({ name: 'REF', num: 0, kit: { shirt: 'plain', c: ['#141414', '#f5d000'], shorts: 0x141414, socks: 0x141414 }, numColor: '#f5d000', boot: 0x222222 });

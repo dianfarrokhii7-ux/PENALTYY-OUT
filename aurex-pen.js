@@ -191,6 +191,7 @@ function connect() {
   sock.on('match:start', onMatchStart); sock.on('ceremony:reporters', d => { if (window.AurexCeremony) AurexCeremony.setReporters(d.reporters); });
   sock.on('sync', onSync);
   sock.on('turn', onTurn);
+  sock.on('skip:state', d => { if (phase === 'intro' && d.have < d.need) { show('hud', true); text('hint', `SKIP ${d.have}/${d.need} — waiting for the other players…`); } });
   sock.on('kp', d => Gfx.keeperTo(d.x, d.kz));
   sock.on('runup', onRunup);
   sock.on('feint', d => { Gfx.feint(d.progress, d.strikeAt); Gfx.setStrike(d.strikeAt); strikeAt = d.strikeAt; runInfo.strikeAt = d.strikeAt; runInfo.feintAt = d.progress; });
@@ -230,7 +231,7 @@ function runCeremony(cer, pre, base, elapsed) {
   if (!window.AurexCeremony || !AurexCeremony.play(cer, { players, preMs: pre, elapsedMs: elapsed, crest, snd: Snd })) return false;
   show('hud', false); later(pre - elapsed, () => show('hud', true));
   $('cerSkip').onclick = () => {                                  // SKIP: jump to the walk-out; the match clock on the server does not change
-    AurexCeremony.stop(); clearLater(); Gfx.skipPre(); show('hud', true); scheduleIntro(base, 0);
+    voteSkip(); AurexCeremony.stop(); clearLater(); Gfx.skipPre(); show('hud', true); scheduleIntro(base, 0);
     const it = $('intro'); it.className = ''; show('intro', true);
   };
   return true;
@@ -260,10 +261,11 @@ function fpBegin(d) {
   text('fpHint', matchMedia('(pointer:coarse)').matches ? 'Drag the screen or use the stick to look around' : 'Click, then move the mouse to look around (Esc frees it) · arrow keys / right stick also work · G auto-look · K skip');
   text('conn', ''); text('role', ''); text('hint', '');
   const cer = d.ceremony; if (cer && window.AurexCeremony) {                          // cup opening / semi / final: the title cards run on top of the first seconds
-    const el = Math.max(0, srv() - fpBeginAt), pre = cer.preMs || 0; if (el < pre && AurexCeremony.play(cer, { players, preMs: pre, elapsedMs: el, crest, snd: Snd })) $('cerSkip').onclick = () => AurexCeremony.stop();
+    const el = Math.max(0, srv() - fpBeginAt), pre = cer.preMs || 0; if (el < pre && AurexCeremony.play(cer, { players, preMs: pre, elapsedMs: el, crest, snd: Snd })) $('cerSkip').onclick = () => { voteSkip(); AurexCeremony.stop(); };
   }
   return true;
 }
+const voteSkip = () => { if (!REP && sock) sock.emit('skip'); };
 function fpUiStop() {
   if (!fpOn) return; fpOn = false; show('fp', false); fpStick = { x: 0, y: 0, id: -1 }; fpDrag = null; $('fpKnob').classList.remove('p'); if (document.pointerLockElement) document.exitPointerLock();
   if (window.AurexCeremony) AurexCeremony.stop();
@@ -312,7 +314,7 @@ function fpBind() {
   stk.addEventListener('pointerup', rel); stk.addEventListener('pointercancel', rel);
   ['fpAuto', 'fpSkip'].forEach(id => $(id).addEventListener('pointerdown', e => e.stopPropagation()));
   $('fpAuto').onclick = () => { $('fpAuto').blur(); const s = Gfx.fpState(); if (s) Gfx.fpAuto(!s.auto); };
-  $('fpSkip').onclick = () => { $('fpSkip').blur(); Gfx.fpSkip(); if (window.AurexCeremony) AurexCeremony.stop(); const sc = FPI.score(), ts = Gfx.fpState().ts; fpMusic = sc.findIndex(e => e.t > ts); if (fpMusic < 0) fpMusic = 1e9; };
+  $('fpSkip').onclick = () => { $('fpSkip').blur(); voteSkip(); Gfx.fpSkip(); if (window.AurexCeremony) AurexCeremony.stop(); const sc = FPI.score(), ts = Gfx.fpState().ts; fpMusic = sc.findIndex(e => e.t > ts); if (fpMusic < 0) fpMusic = 1e9; };
 }
 function onMatchStart(d) {
   started = true; league = d.league; stage = d.stage || (d.league ? 'league' : 'friendly'); players = d.players; phase = 'intro';

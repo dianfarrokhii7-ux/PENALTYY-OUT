@@ -201,10 +201,10 @@ function makePerson(o) {
   const skinMat = M({ color: col(0xffffff), map: limbSkinTex(skin, rn), roughness: 0.58 }); if (hi) { skinMat.sheen = col(mixHex(skin, 0xffd0b0, 0.5)).multiplyScalar(0.35); }
   const headMat = M({ color: col(0xffffff), map: faceTex(skin, hair, rn, face), roughness: 0.55 }); if (hi) headMat.sheen = col(mixHex(skin, 0xffd0b0, 0.5)).multiplyScalar(0.3);
   const crestImg = o.crest ? (() => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { const tx = shirtMat.map; if (tx && tx.userData && tx.userData.redraw) tx.userData.redraw(); }; im.src = o.crest; return im; })() : null;
-  const shirtMap = keeper ? null : shirtTex(kit, crestImg, {});
+  const plainKeeper = keeper && !L.kit, shirtMap = plainKeeper ? null : shirtTex(kit, crestImg, {});
   const kc = keeper ? col(o.keeperShirt) : null;
-  const shirtMat = M(keeper ? { color: kc, roughness: 0.8, vertexColors: true } : { color: col(0xffffff), map: shirtMap, roughness: 0.78, vertexColors: true }); if (hi) shirtMat.sheen = col(0xffffff).multiplyScalar(0.18);
-  if (keeper) { shirtMat.map = ctex(256, 256, (g, W, H) => { const cc = rgb(o.keeperShirt); g.fillStyle = cc; g.fillRect(0, 0, W, H); g.fillStyle = rgb(mixHex(o.keeperShirt, 0x000000, 0.45)); for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(i * 60 - 40, H); g.lineTo(i * 60 + 20, 0); g.lineTo(i * 60 + 38, 0); g.lineTo(i * 60 - 22, H); g.fill(); } g.fillStyle = '#fff'; g.font = '800 26px "Bahnschrift",system-ui,sans-serif'; g.textAlign = 'center'; g.fillText('AUREX', W * 0.5, 62); g.fillStyle = 'rgba(0,0,0,.05)'; for (let y = 0; y < H; y += 3) g.fillRect(0, y, W, 1); }); shirtMat.color.set(0xffffff); }
+  const shirtMat = M(plainKeeper ? { color: kc, roughness: 0.8, vertexColors: true } : { color: col(0xffffff), map: shirtMap, roughness: 0.78, vertexColors: true }); if (hi) shirtMat.sheen = col(0xffffff).multiplyScalar(0.18);
+  if (plainKeeper) { shirtMat.map = ctex(256, 256, (g, W, H) => { const cc = rgb(o.keeperShirt); g.fillStyle = cc; g.fillRect(0, 0, W, H); g.fillStyle = rgb(mixHex(o.keeperShirt, 0x000000, 0.45)); for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(i * 60 - 40, H); g.lineTo(i * 60 + 20, 0); g.lineTo(i * 60 + 38, 0); g.lineTo(i * 60 - 22, H); g.fill(); } g.fillStyle = '#fff'; g.font = '800 26px "Bahnschrift",system-ui,sans-serif'; g.textAlign = 'center'; g.fillText('AUREX', W * 0.5, 62); g.fillStyle = 'rgba(0,0,0,.05)'; for (let y = 0; y < H; y += 3) g.fillRect(0, y, W, 1); }); shirtMat.color.set(0xffffff); }
   const shortsMat = M({ color: col(0xffffff), roughness: 0.82, vertexColors: true, side: T.DoubleSide });
   const sockMat = M({ color: col(0xffffff), roughness: 0.88, vertexColors: true });
   const bootMat = M({ color: col(0xffffff), roughness: 0.38, metalness: 0.15, vertexColors: true }); if (hi) { bootMat.clearcoat = 0.5; bootMat.clearcoatRoughness = 0.3; }
@@ -286,7 +286,7 @@ function makePerson(o) {
   ring(aL.el, L.wrist, 0.043, 0.04, -0.25); ring(aR.el, L.wrist, 0.043, 0.04, -0.25); if (L.captain) ring(aL.up, '#ffd23f', 0.062, 0.045, -0.12);
   const lim = (v, a, b) => clamp(+v || 1, a, b), wide = lim(L.build, 0.9, 1.14); inner.scale.set(wide, lim(L.height, 0.95, 1.06), wide);
   // legs
-  const sockC = keeper ? o.keeperShirt : o.kit.socks, bandC = keeper ? mixHex(o.keeperShirt, 0x000000, 0.35) : (o.kit.trim ? hex(o.kit.trim) : hex(o.kit.c[1]));
+  const sockC = plainKeeper ? o.keeperShirt : o.kit.socks, bandC = keeper ? mixHex(o.keeperShirt, 0x000000, 0.35) : (o.kit.trim ? hex(o.kit.trim) : hex(o.kit.c[1]));
   const bootC = hx(L.boot, o.boot != null ? o.boot : BOOTS[(hs >> 12) % BOOTS.length]), bootAcc = mixHex(bootC, bootC === 0x14161c ? 0xff3d3d : 0x14161c, 0.8), bootAcc2 = bootC === 0xf2f3f5 ? 0x2d5bff : 0xf2f3f5;
   function leg(sx) {
     const th = new T.Group(); th.position.set(sx * 0.098, -PIV, 0); hips.add(th);

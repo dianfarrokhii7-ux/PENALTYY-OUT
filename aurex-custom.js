@@ -3,21 +3,22 @@
 'use strict';
 const KEY = 'aurexLook', $ = s => document.querySelector(s);
 let look = {}; try { look = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) {}
-const auto = ['', 'Default'];
 const TABS = {
   Shirt: [['name', 'Name on back', 'text'], ['num', 'Number (1–99)', 'number'], ['kit', 'Custom kit', 'sel', [['', 'Team kit'], ['1', 'My colours']]], ['shirt', 'Pattern', 'sel', [['plain', 'Plain'], ['stripes', 'Stripes'], ['hoops', 'Hoops'], ['band', 'Bands']]], ['c1', 'Shirt colour', 'color', '#d5122f'], ['c2', 'Second colour', 'color', '#ffffff'], ['shorts', 'Shorts', 'color', '#15171d'], ['socks', 'Socks', 'color', '#d5122f'], ['sleeve', 'Sleeves', 'sel', [['', 'Short'], ['long', 'Long']]]],
-  Face: [['skin', 'Skin', 'sw', ['#f1c7a0', '#eab897', '#e0ac84', '#c68642', '#9a6a45', '#70482c', '#4e3020']], ['eye', 'Eye colour', 'sw', ['#4a2f1a', '#2a1a10', '#6a4a2a', '#3b5f7a', '#2f8fd0', '#5d7d3a', '#7d858c', '#b0761f']], ['style', 'Hair style', 'sel', [auto, ['buzz', 'Buzz'], ['short', 'Short'], ['quiff', 'Quiff'], ['curly', 'Curly'], ['long', 'Long'], ['mohawk', 'Mohawk'], ['bun', 'Bun'], ['bald', 'Bald']]], ['hair', 'Hair colour', 'sw', ['#0b0b0b', '#2a1a10', '#4a3320', '#9a7a44', '#e3c77a', '#a8401c', '#9b9b9e', '#2d5bff', '#ff3d8b']], ['beard', 'Beard', 'sel', [auto, ['0', 'Clean'], ['1', 'Stubble'], ['2', 'Full beard'], ['3', 'Moustache'], ['4', 'Goatee']]], ['beardC', 'Beard colour', 'color', '#2a1a10'], ['brow', 'Eyebrow colour', 'color', '#2a1a10']],
+  Face: [['skin', 'Skin', 'sw', ['#f1c7a0', '#eab897', '#e0ac84', '#c68642', '#9a6a45', '#70482c', '#4e3020']], ['eye', 'Eye colour', 'sw', ['#4a2f1a', '#2a1a10', '#6a4a2a', '#3b5f7a', '#2f8fd0', '#5d7d3a', '#7d858c', '#b0761f']], ['style', 'Hair style', 'sel', [['buzz', 'Buzz'], ['short', 'Short'], ['quiff', 'Quiff'], ['curly', 'Curly'], ['long', 'Long'], ['mohawk', 'Mohawk'], ['bun', 'Bun'], ['bald', 'Bald']]], ['hair', 'Hair colour', 'sw', ['#0b0b0b', '#2a1a10', '#4a3320', '#9a7a44', '#e3c77a', '#a8401c', '#9b9b9e', '#2d5bff', '#ff3d8b']], ['beard', 'Beard', 'sel', [['0', 'Clean'], ['1', 'Stubble'], ['2', 'Full beard'], ['3', 'Moustache'], ['4', 'Goatee']]], ['beardC', 'Beard colour', 'color', '#2a1a10'], ['brow', 'Eyebrow colour', 'color', '#2a1a10']],
   Body: [['height', 'Height', 'range', [0.95, 1.06]], ['build', 'Build', 'range', [0.9, 1.14]]],
   Gear: [['boot', 'Boots', 'sw', ['#14161c', '#f2f3f5', '#c6ff00', '#ff6a00', '#2d5bff', '#ff3d8b', '#d4af37']], ['glove', 'Keeper gloves', 'sw', ['#f3f5f8', '#14161c', '#c6ff00', '#ff6a00', '#2d5bff']], ['band', 'Headband', 'sw', ['none', '#ffffff', '#14161c', '#d5122f', '#2d5bff']], ['wrist', 'Wristbands', 'sw', ['none', '#ffffff', '#14161c', '#d5122f', '#c6ff00']], ['captain', 'Captain armband', 'sel', [['', 'No'], ['1', 'Yes']]]]
 };
 const col = v => parseInt(v.slice(1), 16);
+const BASE = { skin: '#e0ac84', eye: '#4a2f1a', style: 'short', hair: '#2a1a10', beard: '0', beardC: '#2a1a10', brow: '#2a1a10', boot: '#14161c', glove: '#f3f5f8', band: 'none', wrist: 'none' };
+if (Object.keys(look).length) look = { ...BASE, ...look };
 window.AurexLook = { get: () => look, onSave: null };
 function open() {
   if (document.getElementById('cz')) return;
   const el = document.createElement('div'); el.id = 'cz';
   el.innerHTML = '<header><h2><small>AUREX ELITE</small>PLAYER CUSTOMIZE</h2><button id="czN">🎲 Random</button><button id="czR">Reset</button><button id="czX">Cancel</button><button id="czS" class="gold">Save</button></header><div class="stage"><canvas></canvas><div class="views"></div></div><aside><div class="tabs"></div><div class="body"></div></aside>';
   document.body.appendChild(el);
-  const d = { ...look }; let tab = 'Shirt', view = 'Body', person = null, yaw = 0.4, drag = null, raf = 0, timer = 0, R = null, scene, cam;
+  const d = { ...BASE, ...look }; let tab = 'Shirt', view = 'Body', person = null, yaw = 0.4, drag = null, raf = 0, timer = 0, R = null, scene, cam;
   const cv = el.querySelector('canvas');
   try {
     R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); R.outputEncoding = THREE.sRGBEncoding; R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -71,7 +72,7 @@ function open() {
   el.addEventListener('keydown', e => e.stopPropagation());
   el.querySelector('#czX').onclick = close;
   el.querySelector('#czN').onclick = () => { const any = a => a[Math.random() * a.length | 0]; TABS.Face.concat(TABS.Gear).forEach(([k, , type, opt]) => { if (type === 'sw') d[k] = any(opt); else if (type === 'sel') d[k] = any(opt)[0]; }); ui(); build(); };
-  el.querySelector('#czR').onclick = () => { Object.keys(d).forEach(k => delete d[k]); ui(); build(); };
+  el.querySelector('#czR').onclick = () => { Object.keys(d).forEach(k => delete d[k]); Object.assign(d, BASE); ui(); build(); };
   el.querySelector('#czS').onclick = () => { look = { ...d }; try { localStorage.setItem(KEY, JSON.stringify(look)); } catch (_) {} if (window.AurexLook.onSave) window.AurexLook.onSave(look); close(); };
   ui(); build(); raf = requestAnimationFrame(frame);
 }

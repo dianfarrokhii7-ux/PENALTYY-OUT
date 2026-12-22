@@ -143,6 +143,14 @@ const MAX_MEMBERS = 2;
   }
   /** Tell everybody in the room who the reporters are (only while the ceremony is on screen). */
   function ceremonyReporters(r) { if (r.ceremony && r.phase === 'intro') emit(r, 'ceremony:reporters', { reporters: reporterNames(r) }); }
+  /** The intro ends early once every connected player has pressed SKIP. */
+  function checkSkip(r) {
+    if (r.phase !== 'intro' || !r.skips) return;
+    const ids = r.players.flatMap(sd => sd.members.filter(m => m.on).map(m => m.userId)), have = ids.filter(id => r.skips.has(id)).length;
+    if (!ids.length || !r.skips.size) return;
+    emit(r, 'skip:state', { have, need: ids.length });
+    if (have === ids.length) { clearTimeout(r.t.intro); r.skips = null; nextKick(r); }
+  }
   /* ---------------------------------------------------------------- match flow */
   async function startMatch(r) {
     if (r.phase !== 'lobby' || !r.players[0] || !r.players[1]) return;
@@ -160,6 +168,7 @@ const MAX_MEMBERS = 2;
     if (r.ceremony) r.ceremony.reporters = reporterNames(r);
     r.fp = fpOn ? { v: 1, introAt: r.introAt, introMs, openers: openersOf(r) } : null;
     emit(r, 'match:start', { matchId: r.id, league: r.stage !== 'friendly', stage: r.stage, first, players: r.players.map(pub), introMs, room: roomView(r), ...(r.ceremony ? { ceremony: r.ceremony } : {}), ...(r.fp ? { fp: r.fp, ts: now() } : {}) });
+    r.skips = new Set();
     r.t.intro = setTimeout(() => nextKick(r), introMs);
     hostToReporter(r);                                           // the owner who started the match now watches it like a reporter (گزارشگر)
   }
@@ -425,6 +434,8 @@ const MAX_MEMBERS = 2;
 
     socket.on('look', wrap(d => { looks.set(u.id, cleanLook(d)); const r = room(); if (r && r.phase === 'lobby') emit(r, 'room', { room: roomView(r) }); }));
 
+    socket.on('skip', wrap(() => { const r = room(); if (r && r.phase === 'intro' && r.skips) { r.skips.add(u.id); checkSkip(r); } }));
+
     // reconnect into a running match
     const r0 = room();
     if (r0) {
@@ -496,7 +507,7 @@ const MAX_MEMBERS = 2;
       if (socket.data.replaced) return;
       const r = room(); if (!r) return;
       const i = idxOf(r, u.id), mem = memberOf(r, u.id); if (!mem) return;
-      mem.on = false;
+      mem.on = false; setImmediate(() => checkSkip(r));
       if (r.phase === 'lobby') { leaveLobby(socket); return; }
       if (r.ended) return;
       emit(r, 'room', { room: roomView(r) });
