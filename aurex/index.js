@@ -27,12 +27,12 @@ function mount(app, env = process.env) {
   asset('/aurex-ceremony.js', 'aurex-ceremony.js', 'application/javascript');
   asset('/aurex-fp-intro.js', 'aurex-fp-intro.js', 'application/javascript');
   asset('/aurex-pen-people.js', 'aurex-pen-people.js', 'application/javascript');
-  asset('/aurex-custom.css', 'aurex-custom.css', 'text/css');
   asset('/aurex-custom.js', 'aurex-custom.js', 'application/javascript');
   asset('/aurex-pen-3d.js', 'aurex-pen-3d.js', 'application/javascript');
   asset('/aurex-pen-physics.js', 'aurex/pen-physics.js', 'application/javascript');
 
   const store = createStore(env);
+  if (store) require('./club').attachClub(store);
   if (!store) {
     console.error('[aurex] DISABLED: set DATABASE_URL (Render PostgreSQL) to enable AUREX CHAMPIONSHIP.');
     app.use('/api/aurex', (_req, res) => res.status(503).json({ error: { code: 'NOT_CONFIGURED', message: 'AUREX is not configured on this server yet.' } }));

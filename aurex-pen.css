@@ -383,3 +383,7 @@ body.rep #role{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 104px)}body.r
 #var{top:calc(var(--w)*.25 + 54px)}
 #callbox{top:calc(var(--w)*.25 + 64px)}
 }
+.tintro{position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;text-align:center;color:#fff;background:radial-gradient(circle,#12276b,#030818 75%)}
+.ti-title{color:#f5c84a;font-weight:800;letter-spacing:.2em}.ti-vs{font-size:28px;font-weight:900;color:#f5c84a}
+.ti-team{animation:tin .7s ease-out both}.ti-1{animation-delay:1.2s}.ti-name{font-size:clamp(24px,7vw,48px);font-weight:900}.ti-player{opacity:.8}
+@keyframes tin{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}

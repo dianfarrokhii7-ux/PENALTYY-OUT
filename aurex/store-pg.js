@@ -35,6 +35,7 @@ function create(url, env = process.env) {
 
   return {
     kind: 'postgres',
+    q,
     async migrate() {
       await q(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
       const clubs = [

@@ -138,7 +138,7 @@ function shell(active, ...content) {
   app.replaceChildren(
     h('header', { class: 'top' },
       h('a', { class: 'brand', href: '#/team' }, h('img', { src: 'aurex-logo-sm.png', alt: '' }), 'AUREX'),
-      h('nav', { class: 'nav', 'aria-label': 'Main' }, link('#/team', 'My team', 'team'), link('#/teams', 'Teams', 'teams'), link('#/clubs', 'Football club', 'clubs'), link('#/cup', 'Penalty cup', 'cup'), h('a', { href: '/aurex-pen?mode=reporter', title: 'Watch running matches live' }, '📺 Reporter'), S.me && S.me.role === 'OWNER' ? link('#/admin', 'Owner panel', 'admin') : null, link('#/account', 'Account', 'account')),
+      h('nav', { class: 'nav', 'aria-label': 'Main' }, link('#/team', 'My team', 'team'), link('#/teams', 'Teams', 'teams'), link('#/club', 'My club', 'club'), link('#/clubs', 'Football club', 'clubs'), link('#/cup', 'Penalty cup', 'cup'), h('a', { href: '/aurex-pen?mode=reporter', title: 'Watch running matches live' }, '📺 Reporter'), S.me && S.me.role === 'OWNER' ? link('#/admin', 'Owner panel', 'admin') : null, link('#/account', 'Account', 'account')),
       h('div', { class: 'who' }, h('span', { class: 'name' }, S.me.username + (S.me.role === 'OWNER' ? ' · Owner' : '')), h('button', { class: 'btn sm', onclick: signOut }, 'Sign out'))),
     h('main', { class: 'page' }, content));
 }
@@ -660,6 +660,46 @@ async function adminLeague(body) {
     h('h3', { class: 'mt14 mb6' }, 'Table'), cupTable(d.standings, true), h('h3', { class: 'mt14 mb6' }, 'Latest results'), cupResults(d.recent)));
 }
 
+// ---------- club page: kits + kick order (captain), private chat (team) ----------
+const TACTICS = ['🎯 Aim low to the corner', '🧤 Keeper: wait, then dive', '⚡ Power shot down the middle', '🌀 Feint first, then shoot', '🧠 I take the decisive kick'];
+async function viewClub() {
+  let d; try { d = await api('GET', '/club'); } catch (e) { return shell('club', h('div', { class: 'banner warn' }, e.message)); }
+  const t = d.team, cap = t.captainId === S.me.id;
+  const kits = { kit1: { shirt: 'plain', c1: '#d5122f', c2: '#ffffff', shorts: '#15171d', socks: '#d5122f', ...d.kit1 }, kit2: { shirt: 'plain', c1: '#ffffff', c2: '#1d2a5c', shorts: '#ffffff', socks: '#ffffff', ...d.kit2 } };
+  const order = [...t.members].sort((a, b) => ((d.order || []).indexOf(a.userId) + 1 || 9) - ((d.order || []).indexOf(b.userId) + 1 || 9));
+  const kitBox = (key, title) => { const k = kits[key], sw = h('div', { class: 'kitprev' });
+    const paint = () => { const a = k.c1, b = k.c2; sw.style.background = { plain: a, stripes: `repeating-linear-gradient(90deg,${a} 0 14px,${b} 14px 28px)`, hoops: `repeating-linear-gradient(${a} 0 14px,${b} 14px 28px)`, band: `linear-gradient(${a} 38%,${b} 38% 62%,${a} 62%)` }[k.shirt]; }; paint();
+    const sel = h('select', { onchange: e => { k.shirt = e.target.value; paint(); } }, ['plain', 'stripes', 'hoops', 'band'].map(v => h('option', { value: v }, v))); sel.value = k.shirt;
+    return h('div', null, h('h3', null, title), sw, h('label', { class: 'kitrow' }, 'Pattern', sel),
+      [['c1', 'Shirt'], ['c2', 'Second colour'], ['shorts', 'Shorts'], ['socks', 'Socks']].map(([f, n]) => h('label', { class: 'kitrow' }, n, h('input', { type: 'color', value: k[f], oninput: e => { k[f] = e.target.value; paint(); } })))); };
+  const list = h('ol', { class: 'members' });
+  const drawOrder = () => list.replaceChildren(...order.map((m, i) => h('li', null, h('span', null, `${i + 1}. ${m.username}`), cap && i ? h('button', { class: 'btn sm', onclick: () => { order.splice(i - 1, 0, order.splice(i, 1)[0]); drawOrder(); } }, '▲ Move up') : null))); drawOrder();
+  const box = h('div', { class: 'chatbox' }); let seen = '';
+  const show = msgs => { const sig = JSON.stringify(msgs); if (sig === seen) return; seen = sig; box.replaceChildren(...msgs.map(m => h('p', { class: m.userId === S.me.id ? 'mine' : null }, h('b', null, m.name), h('span', { dir: 'auto' }, m.body)))); box.scrollTop = box.scrollHeight; };
+  const send = body => run(api('POST', '/club/chat', { body }), null, r => { show(r.messages); });
+  const input = h('input', { type: 'text', maxlength: 300, placeholder: 'Message your team…', dir: 'auto' });
+  const go2 = () => { const v = input.value.trim(); if (v) { input.value = ''; send(v); } };
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') go2(); });
+  const stad = { seat: '#2b3142', flag: '', flagImg: '', ad: '', ...d.stad };
+  const upload = (key, w, ht, label) => { const prev = h('img', { class: 'stadprev', alt: '' }); const paint = () => { prev.hidden = !stad[key]; if (stad[key]) prev.src = stad[key]; }; paint();
+    return h('div', null, h('label', { class: 'kitrow' }, label, h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', onchange: async e => { const f = e.target.files[0]; if (!f) return;
+      try { const bmp = await createImageBitmap(f), c = document.createElement('canvas'); c.width = w; c.height = ht; const k = Math.max(w / bmp.width, ht / bmp.height); c.getContext('2d').drawImage(bmp, (w - bmp.width * k) / 2, (ht - bmp.height * k) / 2, bmp.width * k, bmp.height * k); stad[key] = c.toDataURL('image/jpeg', 0.8); paint(); } catch (_) { toast('Choose a PNG, JPEG or WebP image.', true); } } })),
+      prev, h('button', { class: 'btn sm', onclick: () => { stad[key] = ''; paint(); } }, 'Remove image')); };
+  const flagSel = h('select', { onchange: e => { stad.flag = e.target.value; } }, [['', 'No flag'], ['stripes', 'Stripes'], ['halves', 'Halves'], ['star', 'Star']].map(([v, n]) => h('option', { value: v }, n))); flagSel.value = stad.flag;
+  const stadPanel = h('section', { class: 'panel' }, h('h3', null, '🏟️ Club stadium'), h('p', { class: 'muted small' }, 'Used when your team is the home side. Flags use your home kit colours.'),
+    h('label', { class: 'kitrow' }, 'Seat / stand colour', h('input', { type: 'color', value: stad.seat, oninput: e => { stad.seat = e.target.value; } })),
+    upload('ad', 512, 64, 'Advertising board (wide image)'), h('label', { class: 'kitrow' }, 'Fan flag', flagSel), upload('flagImg', 128, 80, 'Or your own flag'),
+    h('button', { class: 'btn primary mt14', onclick: () => run(api('POST', '/club', { ...kits, stad, order: order.map(m => m.userId) }), 'Stadium saved') }, 'Save stadium'));
+  shell('club', h('section', { class: 'panel teamhead' }, crest(S.team || t), h('div', null, h('h1', { class: 'title-xl' }, t.name), h('p', { class: 'muted' }, cap ? 'Club Management' : 'Club page'))),
+    h('section', { class: 'panel' }, cap ? [h('div', { class: 'grid2' }, kitBox('kit1', 'Home kit'), kitBox('kit2', 'Away kit'))] : h('p', { class: 'muted' }, 'Your captain chooses the kits and the kick order.'),
+      h('h3', { class: 'mt14' }, 'Kick order'), list,
+      cap ? h('button', { class: 'btn primary mt14', onclick: () => run(api('POST', '/club', { ...kits, stad, order: order.map(m => m.userId) }), 'Club saved') }, 'Save club settings') : null),
+    cap ? stadPanel : null,
+    h('section', { class: 'panel' }, h('h3', null, `🔒 ${t.name} – team chat`), box, h('div', { class: 'row mt8' }, TACTICS.map(x => h('button', { class: 'btn sm', onclick: () => send(x) }, x))), h('div', { class: 'row mt8' }, input, h('button', { class: 'btn primary', onclick: go2 }, 'Send'))));
+  const load = () => api('GET', '/club/chat').then(r => show(r.messages)).catch(() => {});
+  load(); const timer = setInterval(() => box.isConnected ? load() : clearInterval(timer), 4000);
+}
+
 // ---------- router ----------
 function render() {
   if (S.off) return app.replaceChildren(authShell([h('h2', null, 'AUREX is offline'), h('p', { class: 'muted mt8' }, S.off)]));
@@ -670,6 +710,7 @@ function render() {
   if (!S.me) return viewAuth(r === 'register' ? 'register' : 'login');
   if (r === '' || r === 'team') return viewTeam();
   if (r === 'teams') return /^\d{1,9}$/.test(path[1] || '') ? viewTeamProfile(+path[1]) : viewTeams();
+  if (r === 'club') return viewClub();
   if (r === 'clubs') return viewClubs();
   if (r === 'cup') return viewCup();
   if (r === 'account') return viewAccount();

@@ -127,6 +127,21 @@ function glowTexture(color) { return canvasTex(128, 128, (g) => { const gr = g.c
 function skyTexture() { return canvasTex(16, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#020716'); gr.addColorStop(.55, '#0a1c46'); gr.addColorStop(1, '#27407a'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }); }
 
 /* ----------------------------------------------------------------------------- stadium */
+let standMat = null, adOrig = null, fans = [];
+function applyStadium(s, kit) {
+  s = s || {}; standMat.color.set(s.seat || 0x2b3142);
+  const bt = boards[0], c = bt.image, g = c.getContext('2d');
+  if (!adOrig) { adOrig = document.createElement('canvas'); adOrig.width = c.width; adOrig.height = c.height; adOrig.getContext('2d').drawImage(c, 0, 0); }
+  g.drawImage(adOrig, 0, 0); bt.needsUpdate = true;
+  if (s.ad) { const im = new Image(); im.onload = () => { for (let x = 0; x < c.width; x += 512) g.drawImage(im, x, 0, 512, c.height); bt.needsUpdate = true; }; im.src = s.ad; }
+  fans.forEach(f => scene.remove(f)); fans = []; if (!s.flag && !s.flagImg) return;
+  const [a, b] = kit || ['#1e3fae', '#f5c84a'];
+  const tex = canvasTex(128, 80, (x, w, h) => { x.fillStyle = a; x.fillRect(0, 0, w, h); x.fillStyle = b;
+    if (s.flag === 'stripes') for (let i = 0; i < w; i += 32) x.fillRect(i, 0, 16, h); else if (s.flag === 'halves') x.fillRect(w / 2, 0, w / 2, h); else { x.font = '60px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('★', w / 2, h / 2); } });
+  if (s.flagImg) { const im = new Image(); im.onload = () => { tex.image.getContext('2d').drawImage(im, 0, 0, 128, 80); tex.needsUpdate = true; }; im.src = s.flagImg; }
+  const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }), geo = new THREE.PlaneGeometry(2.6, 1.6);
+  for (let i = -5; i <= 5; i++) { const m = new THREE.Mesh(geo, mat); m.position.set(i * 3.6, 3.4 + (i & 1) * 2.2, -9.2 - (i & 1) * 3.2); m.rotation.z = (i % 3) * 0.08; scene.add(m); fans.push(m); }
+}
 function buildStadium() {
   scene.background = skyTexture(); scene.fog = new THREE.Fog(0x0b1636, 60, 190); scene.fog.userData = {};
   const hemi = new THREE.HemisphereLight(0xb8ccff, 0x2a4a2c, 0.5); scene.add(hemi); lights = { hemi, spots: [], hemiI: 0.5, sunI: 1.35, spotI: 1.0 };
@@ -147,7 +162,7 @@ function buildStadium() {
   const mkBoard = (w, x, y, z, ry) => { bt.repeat.set(Math.max(1, Math.round(w / 12)), 1); const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.9, 0.12), bm); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); return m; };
   mkBoard(76, 0, 0.45, -6.2, 0); mkBoard(27.4, -37.5, 0.45, 9.7, PI / 2); mkBoard(27.4, -37.5, 0.45, 42.3, PI / 2); mkBoard(60, 37.5, 0.45, 26, -PI / 2);      // the left board is split: the players' tunnel opens between the two halves
   // stands
-  const concrete = new THREE.MeshStandardMaterial({ color: 0x2b3142, roughness: 0.9 });
+  const concrete = standMat = new THREE.MeshStandardMaterial({ color: 0x2b3142, roughness: 0.9 });
   const GAP = [FP ? FP.TUNNEL.z - 3.15 : 22.85, FP ? FP.TUNNEL.z + 3.15 : 29.15];                                   // z range of the tunnel through the left stand
   const tier = (cx, cz, w, d, steps, dx, dz, gap) => {
     for (let k = 0; k < steps; k++) {
@@ -325,14 +340,15 @@ const makePerson = o => PPL.make(o), setPose = PPL.setPose, poses = PPL.poses, a
 /* ----------------------------------------------------------------------------- actors */
 /** list = [{ username, team, side }] – every human taking part (1 or 2 per team). Two bodies per person: outfield kit and goalkeeper kit. */
 Gfx.setActors = function (list) {
+  const home = list.find(i => i.side === 0 && i.look && i.look.stad); applyStadium(home && home.look.stad, home && home.look.c1 && [home.look.c1, home.look.c2]);
   actors.forEach(a => scene.remove(a)); if (ref) scene.remove(ref); actors = [];
-  const kits = list.map(i => { const k = kitFor(i.team), l = i.look; return l && l.kit ? { ...k, shirt: l.shirt || 'plain', c: [l.c1 || '#d5122f', l.c2 || '#ffffff'], trim: l.c2 || '#ffffff', shorts: parseInt((l.shorts || '#15171d').slice(1), 16), socks: parseInt((l.socks || '#d5122f').slice(1), 16) } : k; });
+  const kits = list.map(i => { const k = kitFor(i.team), own = i.look, l = own && i.side === 1 && own.away ? { ...own.away, kit: '1' } : own; return l && l.kit ? { ...k, shirt: l.shirt || 'plain', c: [l.c1 || '#d5122f', l.c2 || '#ffffff'], trim: l.c2 || '#ffffff', shorts: parseInt((l.shorts || '#15171d').slice(1), 16), socks: parseInt((l.socks || '#d5122f').slice(1), 16) } : k; });
   list.forEach((info, i) => {
     const lk = info.look || {}, nm = lk.name || info.username, kit = kits[i], oi = list.findIndex(x => x.side !== info.side), other = kits[oi < 0 ? i : oi];
     const prim = hex(other.c[0]);
     const kc = KEEPER_COLORS.map(hex).find(c => Math.abs(lum(c) - lum(prim)) > 60 && Math.abs(lum(c) - lum(hex(kit.c[0]))) > 40) || hex(KEEPER_COLORS[0]);
     const out = makePerson({ look: lk, name: nm, num: +lk.num || 10 - (i % 2) * 1, kit, crest: info.crest, numColor: lum(hex(kit.c[0])) > 150 ? '#10204a' : '#ffffff' });
-    const gk = makePerson({ look: { ...lk, sleeve: '' }, name: nm, num: +lk.num || 1, kit: lk.kit ? kit : { ...kit, shirt: 'plain', trim: '#222222', shorts: 0x15171d, socks: kc, c: [`#${kc.toString(16).padStart(6, '0')}`, '#222222'] }, keeper: true, keeperShirt: lk.kit ? hex(kit.c[0]) : kc, glove: 0xf3f5f8, numColor: '#101010', boot: 0xeeeeee });
+    const gk = makePerson({ look: { ...lk, sleeve: '' }, name: nm, num: +lk.num || 1, kit: { ...kit, shirt: 'plain', trim: '#222222', shorts: 0x15171d, socks: kc, c: [`#${kc.toString(16).padStart(6, '0')}`, '#222222'] }, keeper: true, keeperShirt: kc, glove: 0xf3f5f8, numColor: '#101010', boot: 0xeeeeee });
     const g = new THREE.Group(); g.add(out, gk); g.userData = { out, gk, info }; g.visible = false; scene.add(g); actors.push(g);
   });
   ref = makePerson({ name: 'REF', num: 0, kit: { shirt: 'plain', c: ['#141414', '#f5d000'], shorts: 0x141414, socks: 0x141414 }, numColor: '#f5d000', boot: 0x222222 });

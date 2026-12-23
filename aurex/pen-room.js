@@ -39,7 +39,7 @@ function attach(io, { store, api }, opts = {}) {
   const emit = (r, ev, data) => nsp.to(r.code).emit(ev, { ...data, ts: now() });
   // a "side" is one TEAM in the duel: 1 or 2 registered members of that team (solo play is allowed)
 // player appearance, kept per user; every field is validated because other clients render it
-  const looks = new Map(), cleanLook = d => { const o = {}; if (!d || typeof d !== 'object') return o; for (const k of ['name', 'num', 'kit', 'shirt', 'c1', 'c2', 'shorts', 'socks', 'sleeve', 'skin', 'eye', 'style', 'hair', 'beard', 'beardC', 'brow', 'height', 'build', 'boot', 'glove', 'band', 'wrist', 'captain']) { const v = d[k] == null ? '' : String(d[k]); if (!v) continue; if (k === 'name') o[k] = v.replace(/[<>\u0000-\u001f]/g, '').slice(0, 12); else if (/^(#[0-9a-fA-F]{6}|[a-z]{1,8}|\d{1,2}(\.\d{1,2})?)$/.test(v)) o[k] = v; } return o; };
+  const looks = new Map(), cleanLook = d => { const o = {}; if (!d || typeof d !== 'object') return o; for (const k of ['name', 'num', 'sleeve', 'skin', 'eye', 'style', 'hair', 'beard', 'beardC', 'brow', 'height', 'build', 'boot', 'glove', 'band', 'wrist', 'captain']) { const v = d[k] == null ? '' : String(d[k]); if (!v) continue; if (k === 'name') o[k] = v.replace(/[<>\u0000-\u001f]/g, '').slice(0, 12); else if (/^(#[0-9a-fA-F]{6}|[a-z]{1,8}|\d{1,2}(\.\d{1,2})?)$/.test(v)) o[k] = v; } return o; };
   const memberView = m => ({ look: looks.get(m.userId), userId: m.userId, username: m.username, on: m.on, ready: m.ready });
 const pub = s => s ? { team: s.team, members: s.members.map(memberView), on: s.members.some(m => m.on), ready: s.members.length > 0 && s.members.every(m => m.ready), yellow: s.yellow, userId: s.members[0] && s.members[0].userId, username: s.members.map(m => m.username).join(' & ') } : null;
 const MAX_MEMBERS = 2;
@@ -143,14 +143,6 @@ const MAX_MEMBERS = 2;
   }
   /** Tell everybody in the room who the reporters are (only while the ceremony is on screen). */
   function ceremonyReporters(r) { if (r.ceremony && r.phase === 'intro') emit(r, 'ceremony:reporters', { reporters: reporterNames(r) }); }
-  /** The intro ends early once every connected player has pressed SKIP. */
-  function checkSkip(r) {
-    if (r.phase !== 'intro' || !r.skips) return;
-    const ids = r.players.flatMap(sd => sd.members.filter(m => m.on).map(m => m.userId)), have = ids.filter(id => r.skips.has(id)).length;
-    if (!ids.length || !r.skips.size) return;
-    emit(r, 'skip:state', { have, need: ids.length });
-    if (have === ids.length) { clearTimeout(r.t.intro); r.skips = null; nextKick(r); }
-  }
   /* ---------------------------------------------------------------- match flow */
   async function startMatch(r) {
     if (r.phase !== 'lobby' || !r.players[0] || !r.players[1]) return;
@@ -168,7 +160,6 @@ const MAX_MEMBERS = 2;
     if (r.ceremony) r.ceremony.reporters = reporterNames(r);
     r.fp = fpOn ? { v: 1, introAt: r.introAt, introMs, openers: openersOf(r) } : null;
     emit(r, 'match:start', { matchId: r.id, league: r.stage !== 'friendly', stage: r.stage, first, players: r.players.map(pub), introMs, room: roomView(r), ...(r.ceremony ? { ceremony: r.ceremony } : {}), ...(r.fp ? { fp: r.fp, ts: now() } : {}) });
-    r.skips = new Set();
     r.t.intro = setTimeout(() => nextKick(r), introMs);
     hostToReporter(r);                                           // the owner who started the match now watches it like a reporter (گزارشگر)
   }
@@ -177,7 +168,8 @@ const MAX_MEMBERS = 2;
    *  A member who is offline is skipped (his teammate covers); a solo team plays every role itself. A retake keeps the same two people. */
   function pickActors(r, side) {
     const att = r.players[side], def = r.players[1 - side], n = r.sh.kicks[side];
-    const pick = (sd, idx) => { for (let k = 0; k < sd.members.length; k++) { const m = sd.members[(idx + k) % sd.members.length]; if (m.on) return m; } return null; };
+    const rank = m => (looks.get(m.userId) || {}).ord ?? 9;
+    const pick = (sd, idx) => { const list = [...sd.members].sort((a, b) => rank(a) - rank(b)); for (let k = 0; k < sd.members.length; k++) { const m = list[(idx + k) % list.length]; if (m.on) return m; } return null; };
     const shooter = pick(att, n), keeper = pick(def, n);
     return shooter && keeper ? { shooter, keeper } : null;
   }
@@ -432,9 +424,7 @@ const MAX_MEMBERS = 2;
     const wrap = fn => (...a) => { try { fn(...a); } catch (e) { console.error('[aurex-pen] handler error:', e); } };
     const room = () => userRoom.get(u.id);
 
-    socket.on('look', wrap(d => { looks.set(u.id, cleanLook(d)); const r = room(); if (r && r.phase === 'lobby') emit(r, 'room', { room: roomView(r) }); }));
-
-    socket.on('skip', wrap(() => { const r = room(); if (r && r.phase === 'intro' && r.skips) { r.skips.add(u.id); checkSkip(r); } }));
+    socket.on('look', wrap(async d => { const club = store.club ? await store.club.look(u) : {}; looks.set(u.id, { ...cleanLook(d), ...club }); const r = room(); if (r && r.phase === 'lobby') emit(r, 'room', { room: roomView(r) }); }));
 
     // reconnect into a running match
     const r0 = room();
@@ -507,7 +497,7 @@ const MAX_MEMBERS = 2;
       if (socket.data.replaced) return;
       const r = room(); if (!r) return;
       const i = idxOf(r, u.id), mem = memberOf(r, u.id); if (!mem) return;
-      mem.on = false; setImmediate(() => checkSkip(r));
+      mem.on = false;
       if (r.phase === 'lobby') { leaveLobby(socket); return; }
       if (r.ended) return;
       emit(r, 'room', { room: roomView(r) });
