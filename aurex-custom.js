@@ -10,11 +10,10 @@ const TABS = {
   Body: [['height', 'Height', 'range', [0.95, 1.06]], ['build', 'Build', 'range', [0.9, 1.14]]],
   Gear: [['boot', 'Boots', 'sw', ['#14161c', '#f2f3f5', '#c6ff00', '#ff6a00', '#2d5bff', '#ff3d8b', '#d4af37']], ['glove', 'Keeper gloves', 'sw', ['#f3f5f8', '#14161c', '#c6ff00', '#ff6a00', '#2d5bff']], ['band', 'Headband', 'sw', ['none', '#ffffff', '#14161c', '#d5122f', '#2d5bff']], ['wrist', 'Wristbands', 'sw', ['none', '#ffffff', '#14161c', '#d5122f', '#c6ff00']], ['captain', 'Captain armband', 'sel', [['', 'No'], ['1', 'Yes']]]]
 };
-const css = `#cz{position:fixed;inset:0;z-index:9999;background:#0a1028;color:#fff;display:flex;font:15px system-ui,sans-serif}#cz canvas{flex:1;min-width:0;min-height:0;touch-action:none}#cz aside{width:min(380px,100%);padding:16px;overflow:auto;background:#111a3d}#cz button{background:#1d2a5c;color:#fff;border:0;border-radius:8px;padding:8px 12px;cursor:pointer}#cz button.on{background:#f5c84a;color:#111}#cz label{display:block;margin:14px 0 6px;opacity:.8}#cz input[type=text],#cz input[type=number],#cz select,#cz input[type=range]{width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:0}#cz .r{display:flex;flex-wrap:wrap;gap:6px}#cz .sw{width:34px;height:34px;padding:0;border:2px solid #fff3}#cz .sw.on{border:3px solid #f5c84a}@media(max-width:700px){#cz{flex-direction:column}#cz canvas{flex:0 0 42%}#cz aside{width:100%;flex:1;box-sizing:border-box}}`;
 const col = v => parseInt(v.slice(1), 16);
 window.AurexLook = { get: () => look, onSave: null };
 function open() {
-  const el = document.createElement('div'); el.id = 'cz'; el.innerHTML = `<style>${css}</style><canvas></canvas><aside><h2>PLAYER CUSTOMIZE</h2><div class="r" id="czT"></div><div id="czB"></div><p class="r"><button id="czS" class="on">Save</button><button id="czR">Reset</button><button id="czX">Close</button></p></aside>`; document.body.appendChild(el);
+  const el = document.createElement('div'); el.id = 'cz'; el.innerHTML = `<canvas></canvas><aside><h2>PLAYER CUSTOMIZE</h2><div class="r" id="czT"></div><div id="czB"></div><p class="r"><button id="czS" class="on">Save</button><button id="czR">Reset</button><button id="czX">Close</button></p></aside>`; document.body.appendChild(el);
   const d = { ...look }; let tab = 'Shirt', person = null, yaw = 0.4, drag = null, zoom = false, raf = 0, timer = 0, R = null, scene, cam;
   const cv = el.querySelector('canvas');
   try {

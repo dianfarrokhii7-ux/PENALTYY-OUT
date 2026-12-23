@@ -396,3 +396,18 @@ body.rep #role{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 104px)}body.r
 .sc-pct i{grid-column:1/-1;height:4px;border-radius:4px;background:linear-gradient(90deg,#35c486 calc(var(--p)*1%),#ffffff25 0)}
 .sc-timer{position:absolute;left:0;bottom:0;height:5px;background:#f5c84a}
 @media (max-height:520px){.scard{width:180px;padding:5px}.sc-grid span,.scard small{display:none}.sc-grid{grid-template-columns:repeat(5,1fr)}.sc-grid strong{font-size:14px}}
+
+/* player customize panel (kept here: the page security policy blocks inline <style>) */
+#cz{position:fixed;inset:0;z-index:9999;background:#0a1028;color:#fff;display:flex;font:15px system-ui,sans-serif}
+#cz canvas{flex:1;min-width:0;min-height:0;touch-action:none}
+#cz aside{width:min(380px,100%);padding:16px;overflow:auto;background:#111a3d}
+#cz button{background:#1d2a5c;color:#fff;border:0;border-radius:8px;padding:8px 12px;cursor:pointer}
+#cz button.on{background:#f5c84a;color:#111}
+#cz label{display:block;margin:14px 0 6px;opacity:.8}
+#cz input[type=text],#cz input[type=number],#cz select,#cz input[type=range]{width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:0}
+#cz .r{display:flex;flex-wrap:wrap;gap:6px}
+#cz .sw{width:34px;height:34px;padding:0;border:2px solid #fff3}
+#cz .sw.on{border:3px solid #f5c84a}@media(max-width:700px){#cz{flex-direction:column}
+#cz canvas{flex:0 0 42%}
+#cz aside{width:100%;flex:1;box-sizing:border-box}}
+@media (max-width:700px) and (orientation:portrait){#cz{flex-direction:column}#cz canvas{flex:0 0 40%;width:100%}#cz aside{width:100%;flex:1;min-height:0;box-sizing:border-box}}
