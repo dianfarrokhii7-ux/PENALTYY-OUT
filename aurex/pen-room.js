@@ -13,7 +13,7 @@ const P = require('./pen-physics');
 const { judge } = require('./pen-ai');
 const { C } = P;
 
-const DEFAULT_TIMING = { aimMs: 25000, introMs: 10000, fpIntroMs: 100000, openingExtraMs: 18000, finalExtraMs: 9000, whistleMs: 1600, resultMs: 9500, varExtraMs: 1200, retakeMs: 2600, reconnectMs: 60000, queueMs: 180000, tickMs: 40, streamMs: 50, lookMs: 250, cleanupMs: 90000 };
+const DEFAULT_TIMING = { aimMs: 25000, statsMs: 15000, introMs: 10000, fpIntroMs: 100000, openingExtraMs: 18000, finalExtraMs: 9000, whistleMs: 1600, resultMs: 9500, varExtraMs: 1200, retakeMs: 2600, reconnectMs: 60000, queueMs: 180000, tickMs: 40, streamMs: 50, lookMs: 250, cleanupMs: 90000 };
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const num = (v, d = 0) => (Number.isFinite(+v) ? +v : d);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -160,7 +160,7 @@ const MAX_MEMBERS = 2;
     if (r.ceremony) r.ceremony.reporters = reporterNames(r);
     r.fp = fpOn ? { v: 1, introAt: r.introAt, introMs, openers: openersOf(r) } : null;
     emit(r, 'match:start', { matchId: r.id, league: r.stage !== 'friendly', stage: r.stage, first, players: r.players.map(pub), introMs, room: roomView(r), ...(r.ceremony ? { ceremony: r.ceremony } : {}), ...(r.fp ? { fp: r.fp, ts: now() } : {}) });
-    r.t.intro = setTimeout(() => nextKick(r), introMs);
+    r.t.intro = setTimeout(() => nextKick(r), introMs + T.statsMs);
     hostToReporter(r);                                           // the owner who started the match now watches it like a reporter (گزارشگر)
   }
 
@@ -283,7 +283,7 @@ const MAX_MEMBERS = 2;
         r.phase = 'result'; emit(r, 'result', { ...base, final: 'retake', ...scoreView(r), over: false });
         r.t.next = setTimeout(() => nextKick(r, t.retakes + 1), T.retakeMs + (d.var ? T.varExtraMs : 0)); return;
       }
-      const entry = { res: d.final, var: !!d.var, card: d.cards.length ? d.cards.map(c => c.who[0]).join('') : null };
+      const entry = { u: t.shooterUser, kp: t.keeperUser, res: d.final, var: !!d.var, card: d.cards.length ? d.cards.map(c => c.who[0]).join('') : null };
       const dec = Rules.applyKick(r.sh, t.side, entry);
       if (d.var) { r.varCount++; r.vars.push({ k: t.k, reasons: d.var.reasons, verdict: d.var.verdict.code }); }
       r.phase = 'result';

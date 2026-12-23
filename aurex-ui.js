@@ -138,7 +138,7 @@ function shell(active, ...content) {
   app.replaceChildren(
     h('header', { class: 'top' },
       h('a', { class: 'brand', href: '#/team' }, h('img', { src: 'aurex-logo-sm.png', alt: '' }), 'AUREX'),
-      h('nav', { class: 'nav', 'aria-label': 'Main' }, link('#/team', 'My team', 'team'), link('#/teams', 'Teams', 'teams'), link('#/club', 'My club', 'club'), link('#/clubs', 'Football club', 'clubs'), link('#/cup', 'Penalty cup', 'cup'), h('a', { href: '/aurex-pen?mode=reporter', title: 'Watch running matches live' }, '📺 Reporter'), S.me && S.me.role === 'OWNER' ? link('#/admin', 'Owner panel', 'admin') : null, link('#/account', 'Account', 'account')),
+      h('nav', { class: 'nav', 'aria-label': 'Main' }, link('#/team', 'My team', 'team'), link('#/teams', 'Teams', 'teams'), link('#/tv', '📺 TV', 'tv'), link('#/club', 'My club', 'club'), link('#/chat', '💬 Chat', 'chat'), link('#/player/' + S.me.id, 'My profile', 'player'), link('#/clubs', 'Football club', 'clubs'), link('#/cup', 'Penalty cup', 'cup'), h('a', { href: '/aurex-pen?mode=reporter', title: 'Watch running matches live' }, '📺 Reporter'), S.me && S.me.role === 'OWNER' ? link('#/admin', 'Owner panel', 'admin') : null, link('#/account', 'Account', 'account')),
       h('div', { class: 'who' }, h('span', { class: 'name' }, S.me.username + (S.me.role === 'OWNER' ? ' · Owner' : '')), h('button', { class: 'btn sm', onclick: signOut }, 'Sign out'))),
     h('main', { class: 'page' }, content));
 }
@@ -251,7 +251,7 @@ async function viewTeamProfile(id) {
 
   const squadCard = m => h('li', { class: 'pl' + (m.role === 'Captain' ? ' cap' : '') },
     h('span', { class: 'avatar', 'aria-hidden': 'true' }, m.username.slice(0, 1).toUpperCase()),
-    h('div', { class: 'grow' }, h('b', null, m.username, S.me && m.userId === S.me.id ? ' (you)' : ''), h('div', { class: 'muted small' }, m.role === 'Captain' ? 'Team captain' : 'Player')),
+    h('div', { class: 'grow' }, h('b', null, h('a', { class: 'tlink inline', href: '#/player/' + m.userId }, m.username), S.me && m.userId === S.me.id ? ' (you)' : ''), h('div', { class: 'muted small' }, m.role === 'Captain' ? 'Team captain' : 'Player')),
     m.role === 'Captain' ? h('span', { class: 'chip gold' }, 'C') : null);
   const squadPanel = h('section', { class: 'panel' }, h('h3', null, 'Squad'), h('ul', { class: 'squadlist' }, [...d.members].sort((a, b) => (b.role === 'Captain') - (a.role === 'Captain')).map(squadCard)));
 
@@ -673,13 +673,8 @@ async function viewClub() {
     return h('div', null, h('h3', null, title), sw, h('label', { class: 'kitrow' }, 'Pattern', sel),
       [['c1', 'Shirt'], ['c2', 'Second colour'], ['shorts', 'Shorts'], ['socks', 'Socks']].map(([f, n]) => h('label', { class: 'kitrow' }, n, h('input', { type: 'color', value: k[f], oninput: e => { k[f] = e.target.value; paint(); } })))); };
   const list = h('ol', { class: 'members' });
+  const profiles = h('div', { class: 'row mt8' }, t.members.map(m => h('a', { class: 'btn sm', href: '#/player/' + m.userId }, '👤 ' + m.username)));
   const drawOrder = () => list.replaceChildren(...order.map((m, i) => h('li', null, h('span', null, `${i + 1}. ${m.username}`), cap && i ? h('button', { class: 'btn sm', onclick: () => { order.splice(i - 1, 0, order.splice(i, 1)[0]); drawOrder(); } }, '▲ Move up') : null))); drawOrder();
-  const box = h('div', { class: 'chatbox' }); let seen = '';
-  const show = msgs => { const sig = JSON.stringify(msgs); if (sig === seen) return; seen = sig; box.replaceChildren(...msgs.map(m => h('p', { class: m.userId === S.me.id ? 'mine' : null }, h('b', null, m.name), h('span', { dir: 'auto' }, m.body)))); box.scrollTop = box.scrollHeight; };
-  const send = body => run(api('POST', '/club/chat', { body }), null, r => { show(r.messages); });
-  const input = h('input', { type: 'text', maxlength: 300, placeholder: 'Message your team…', dir: 'auto' });
-  const go2 = () => { const v = input.value.trim(); if (v) { input.value = ''; send(v); } };
-  input.addEventListener('keydown', e => { if (e.key === 'Enter') go2(); });
   const stad = { seat: '#2b3142', flag: '', flagImg: '', ad: '', ...d.stad };
   const upload = (key, w, ht, label) => { const prev = h('img', { class: 'stadprev', alt: '' }); const paint = () => { prev.hidden = !stad[key]; if (stad[key]) prev.src = stad[key]; }; paint();
     return h('div', null, h('label', { class: 'kitrow' }, label, h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', onchange: async e => { const f = e.target.files[0]; if (!f) return;
@@ -692,12 +687,90 @@ async function viewClub() {
     h('button', { class: 'btn primary mt14', onclick: () => run(api('POST', '/club', { ...kits, stad, order: order.map(m => m.userId) }), 'Stadium saved') }, 'Save stadium'));
   shell('club', h('section', { class: 'panel teamhead' }, crest(S.team || t), h('div', null, h('h1', { class: 'title-xl' }, t.name), h('p', { class: 'muted' }, cap ? 'Club Management' : 'Club page'))),
     h('section', { class: 'panel' }, cap ? [h('div', { class: 'grid2' }, kitBox('kit1', 'Home kit'), kitBox('kit2', 'Away kit'))] : h('p', { class: 'muted' }, 'Your captain chooses the kits and the kick order.'),
-      h('h3', { class: 'mt14' }, 'Kick order'), list,
+      h('h3', { class: 'mt14' }, 'Kick order'), list, profiles,
       cap ? h('button', { class: 'btn primary mt14', onclick: () => run(api('POST', '/club', { ...kits, stad, order: order.map(m => m.userId) }), 'Club saved') }, 'Save club settings') : null),
     cap ? stadPanel : null,
-    h('section', { class: 'panel' }, h('h3', null, `🔒 ${t.name} – team chat`), box, h('div', { class: 'row mt8' }, TACTICS.map(x => h('button', { class: 'btn sm', onclick: () => send(x) }, x))), h('div', { class: 'row mt8' }, input, h('button', { class: 'btn primary', onclick: go2 }, 'Send'))));
+    h('a', { class: 'btn primary', href: '#/chat' }, '💬 Open team chat'));
+}
+
+// ---------- player profile ----------
+async function viewPlayer(id) {
+  let d; try { d = await api('GET', `/players/${id}`); } catch (e) { return shell('player', h('div', { class: 'banner warn' }, e.message)); }
+  const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
+  const cols = [d.stats.cup, d.stats.friendly, d.stats.all];
+  const rows = [['Matches', s => s.matches], ['Wins', s => s.wins], ['Losses', s => s.losses], ['Draws', s => s.draws], ['Win rate', s => pct(s.wins, s.matches)], ['Goals', s => s.goals], ['Missed shots', s => s.missed], ['Accuracy', s => pct(s.goals, s.goals + s.missed)], ['Saves', s => s.saves], ['Clean sheets', s => s.cleanSheets]];
+  shell('player', h('section', { class: 'panel' }, h('h1', { class: 'title-xl' }, d.player.username, d.player.captain ? h('span', { class: 'chip gold' }, 'C') : null),
+      h('p', null, h('a', { class: 'tlink inline', href: '#/teams/' + d.team.id }, d.team.name)), d.rank ? h('p', { class: 'muted' }, `Team cup rank: #${d.rank} of ${d.of}`) : null),
+    h('section', { class: 'panel' }, h('h3', null, 'Career stats'), h('table', { class: 'pstats' },
+      h('thead', null, h('tr', null, ['', 'AUREX Championship', 'Friendly Match', 'Overall'].map(x => h('th', null, x)))),
+      h('tbody', null, rows.map(([n, get]) => h('tr', null, h('th', null, n), cols.map(c => h('td', null, String(get(c))))))))),
+    h('section', { class: 'panel' }, h('h3', null, 'Match history'), d.history.length ? h('ul', { class: 'members' }, d.history.map(m => h('li', null,
+      h('span', null, `${{ W: '🟢', L: '🔴', D: '⚪' }[m.res]} ${m.score} vs ${m.opponent}`),
+      h('span', { class: 'muted small' }, `${m.goals} goals · ${m.missed} missed · ${m.cup ? 'Cup' : 'Friendly'} · ${new Date(m.at).toLocaleDateString()}`)))) : h('p', { class: 'muted mt8' }, 'No matches yet.')));
+}
+
+// ---------- team messenger (private to the squad) ----------
+async function viewChat() {
+  let d; try { d = await api('GET', '/club'); } catch (e) { return shell('chat', h('div', { class: 'banner warn' }, e.message)); }
+  const t = d.team, list = h('div', { class: 'ms-list', role: 'log' }), quote = h('div', { class: 'ms-quote' }); let seen = '', reply = null;
+  const setReply = m => { reply = m; quote.replaceChildren(...(m ? [h('span', { dir: 'auto' }, `↩ ${m.name}: ${text(m).slice(0, 60)}`), h('button', { onclick: () => setReply(null), 'aria-label': 'Cancel reply' }, '✕')] : [])); if (m) input.focus(); };
+  const parts = m => { const x = /^↩ (.*)\n([\s\S]*)$/.exec(m.body); return x ? [x[1], x[2]] : ['', m.body]; }, text = m => parts(m)[1];
+  const show = msgs => {
+    const sig = JSON.stringify(msgs); if (sig === seen) return; const first = !seen, bottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80; seen = sig; let day = '';
+    list.replaceChildren(...(msgs.length ? msgs.flatMap(m => {
+      const when = new Date(m.at), dd = when.toLocaleDateString(), mine = m.userId === S.me.id, [q, body] = parts(m), sep = dd !== day ? h('div', { class: 'ms-day' }, dd) : null; day = dd;
+      return [sep, h('div', { class: 'ms-row' + (mine ? ' mine' : '') }, mine ? null : h('span', { class: 'ms-av' }, m.name.slice(0, 2).toUpperCase()),
+        h('div', { class: 'ms-bubble' }, mine ? null : h('b', null, m.name + (m.userId === t.captainId ? ' · C' : '')), q ? h('q', { dir: 'auto' }, q) : null, h('p', { dir: 'auto' }, body),
+          h('small', null, h('button', { onclick: () => setReply(m) }, 'Reply'), mine ? h('button', { onclick: () => run(api('POST', '/club/chat/delete', { id: m.id }), null, r => show(r.messages)) }, 'Delete') : null, when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))))].filter(Boolean);
+    }) : [h('div', { class: 'ms-day' }, 'No messages yet. Say hello to your team 👋')]));
+    if (first || bottom) list.scrollTop = list.scrollHeight;
+  };
+  const send = async body => { try { const r = await api('POST', '/club/chat', { body }); show(r.messages); list.scrollTop = list.scrollHeight; return true; } catch (e) { toast(e.message, true); return false; } };
+  const input = h('input', { type: 'text', maxlength: 220, placeholder: 'Message…', dir: 'auto' });
+  const submit = async () => { const v = input.value.trim(); if (!v) return; const head = reply ? `↩ ${reply.name}: ${text(reply).replace(/\n/g, ' ').slice(0, 50)}\n` : ''; input.value = ''; if (await send(head + v)) setReply(null); else input.value = v; };
+  input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) submit(); });
+  shell('chat', h('section', { class: 'panel ms' },
+    h('header', { class: 'ms-head' }, h('span', { class: 'ms-av' }, t.name.slice(0, 2).toUpperCase()), h('div', null, h('b', null, t.name), h('small', null, `🔒 Private · ${t.members.map(m => m.username).join(', ')}`))),
+    list, h('div', { class: 'ms-chips' }, TACTICS.map(x => h('button', { onclick: () => send(x) }, x))), quote,
+    h('div', { class: 'ms-bar' }, ['👍', '🔥', '⚽'].map(x => h('button', { onclick: () => { input.value += x; input.focus(); } }, x)), input, h('button', { class: 'btn primary', onclick: submit }, 'Send'))));
   const load = () => api('GET', '/club/chat').then(r => show(r.messages)).catch(() => {});
-  load(); const timer = setInterval(() => box.isConnected ? load() : clearInterval(timer), 4000);
+  await load(); list.scrollTop = list.scrollHeight;
+  const timer = setInterval(() => list.isConnected ? load() : clearInterval(timer), 3000);
+}
+
+// ---------- AUREX TV (public media centre) ----------
+let tvTab = 'news';
+async function viewTv() {
+  const body = h('div', { class: 'tv' }), page = h('div', { class: 'tv' }, h('div', { class: 'tv-hero' }, h('span', { class: 'tv-live' }, '● ON AIR'), h('h1', null, 'AUREX TV'), h('p', null, 'The official home of AUREX Championship'),
+    h('a', { class: 'btn primary', href: '/aurex-pen?mode=reporter' }, '▶ Watch live matches')), body);
+  if (S.me) shell('tv', page); else app.replaceChildren(h('main', { class: 'page' }, h('a', { class: 'back', href: '#/' }, '← Sign in'), page));
+  const when = t => t ? new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Date to be announced';
+  const headline = m => m.result === 'DRAW' ? `${m.a} and ${m.b} share the points` : `${m.result === 'A' ? m.a : m.b} ${Math.abs(m.ga - m.gb) >= 2 ? 'cruise past' : 'edge out'} ${m.result === 'A' ? m.b : m.a}`;
+  const side = (m, i) => { const name = i ? m.b : m.a, won = m.result === (i ? 'B' : 'A'), count = {}; m.scorers[i].forEach(x => { count[x] = (count[x] || 0) + 1; });
+    return h('div', null, h('b', null, name), m.result !== 'DRAW' ? h('em', { class: won ? 'w' : 'l' }, won ? 'WINNER' : 'LOSER') : h('em', null, 'DRAW'), h('small', null, Object.entries(count).map(([n, c]) => `⚽ ${n}${c > 1 ? ' ×' + c : ''}`).join(' · '))); };
+  const card = m => h('article', { class: 'tv-card' }, h('small', null, `${m.cup ? '🏆 ' + m.stage : 'Friendly'} · ${when(m.at)}${m.reason === 'walkover' || m.reason === 'forfeit' ? ' · ' + m.reason : ''}`),
+    h('div', { class: 'tv-score' }, side(m, 0), h('strong', null, `${m.ga} - ${m.gb}`), side(m, 1)), h('small', null, `🖥️ VAR checks: ${m.vars}`));
+  const draw = d => {
+    const next = d.upcoming[0], last = d.results[0], cup = d.results.filter(m => m.cup), goals = cup.reduce((n, m) => n + m.ga + m.gb, 0);
+    const views = {
+      news: () => { const list = d.results.filter(m => m.motm); return list.length ? list.map(m => h('article', { class: 'tv-card tv-motm' }, h('small', null, `⭐ PLAYER OF THE MATCH · ${when(m.at)}`), h('h2', null, m.motm.name), h('p', null, m.motm.team),
+        h('p', null, `${m.motm.name} was the best player on the pitch in ${m.a} ${m.ga}-${m.gb} ${m.b}, with ${m.motm.goals} goal(s) and ${m.motm.saves} save(s).`))) : h('p', { class: 'muted' }, 'News appears after the first match.'); },
+      results: () => d.results.length ? d.results.map(card) : h('p', { class: 'muted' }, 'No matches played yet.'),
+      schedule: () => d.upcoming.length ? d.upcoming.map(f => h('article', { class: 'tv-card' }, h('small', null, f.stage), h('h3', null, `${f.a} vs ${f.b}`), h('small', null, '📅 ' + when(f.at)))) : h('p', { class: 'muted' }, 'No upcoming matches.'),
+      scorers: () => h('ol', { class: 'members' }, d.scorers.map((p, i) => h('li', null, h('span', null, `${['🥇', '🥈', '🥉'][i] || i + 1 + '.'} ${p.name} · ${p.team}`), h('b', null, `${p.goals} ⚽`)))),
+      table: () => cupTable(d.standings, true)
+    };
+    const content = h('div', { class: 'tv' });
+    const tabs = h('div', { class: 'tv-tabs' }, [['news', 'News'], ['results', 'Results'], ['schedule', 'Schedule'], ['scorers', 'Top scorers'], ['table', 'Table']].map(([k, n]) => h('button', { 'data-k': k, onclick: () => pick(k) }, n)));
+    const pick = k => { tvTab = k; tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === k)); content.replaceChildren(...[views[k]()].flat()); };
+    body.replaceChildren(...[last ? h('div', { class: 'tv-news' }, '📰 ', headline(last), ` (${last.ga}-${last.gb})`) : null,
+      next ? h('article', { class: 'tv-card tv-next' }, h('small', null, 'NEXT MATCH'), h('h2', null, `${next.a} vs ${next.b}`), h('p', null, when(next.at))) : null,
+      h('div', { class: 'stats' }, [['Cup matches', cup.length], ['Goals', goals], ['Goals per match', cup.length ? (goals / cup.length).toFixed(1) : '0'], ['VAR checks', cup.reduce((n, m) => n + m.vars, 0)]].map(([n, v]) => h('div', null, h('b', null, String(v)), h('span', null, n)))), tabs, content].filter(Boolean));
+    pick(tvTab);
+  };
+  let seen = '';
+  const load = async () => { try { const d = await api('GET', '/tv'), sig = JSON.stringify(d); if (sig !== seen) { seen = sig; draw(d); } } catch (e) { if (!seen) body.replaceChildren(h('div', { class: 'banner warn' }, e.message)); } };
+  await load(); const timer = setInterval(() => body.isConnected ? load() : clearInterval(timer), 30000);
 }
 
 // ---------- router ----------
@@ -707,10 +780,13 @@ function render() {
   const r = path[0];
   if (r === 'recover') return viewRecover();
   if (r === 'recovery') return viewRecovery();
-  if (!S.me) return viewAuth(r === 'register' ? 'register' : 'login');
+  if (r === 'tv') return viewTv();
+  if (!S.me) { viewAuth(r === 'register' ? 'register' : 'login'); return app.append(h('a', { class: 'btn tvfab', href: '#/tv' }, '📺 AUREX TV')); }
   if (r === '' || r === 'team') return viewTeam();
   if (r === 'teams') return /^\d{1,9}$/.test(path[1] || '') ? viewTeamProfile(+path[1]) : viewTeams();
   if (r === 'club') return viewClub();
+  if (r === 'chat') return viewChat();
+  if (r === 'player') return viewPlayer(+path[1] || S.me.id);
   if (r === 'clubs') return viewClubs();
   if (r === 'cup') return viewCup();
   if (r === 'account') return viewAccount();

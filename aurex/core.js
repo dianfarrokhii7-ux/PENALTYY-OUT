@@ -281,6 +281,61 @@ function createCore({ store, env = process.env }) {
   }
 
   /** Public team profile: identity, captain, squad, football club, league position, overall penalty record, form, next match and recent results. */
+  /** AUREX TV: public feed of results, scorers, schedule and table. */
+  async function tv() {
+    const [league, teams, lm, all, fixtures] = await Promise.all([store.getPenLeague(), store.listTeams(), store.allLeaguePenMatches(), store.listPenMatches({ limit: 200 }), store.listPenFixtures()]);
+    const byId = new Map(teams.map(x => [x.id, x])), users = new Map(teams.flatMap(t => t.members.map(m => [m.userId, m.username])));
+    const entered = league.started && league.teams ? league.teams.map(x => byId.get(x)).filter(Boolean) : null;
+    const raw = Rules.computeStandings((entered || teams.filter(x => CUP_TEAM_OK.includes(x.status))).map(teamLite), lm), standings = (entered && Elite.applyEliteTable(raw)) || raw;
+    const top = new Map();
+    const results = all.map(m => {
+      const d = m.detail || {}, scorers = [[], []];
+      (d.log || []).forEach((kicks, s) => kicks.forEach((k, n) => {
+        if (k.res !== 'goal') return; const names = (d.members || [])[s] || [];
+        const who = users.get(k.u) || names[n % (names.length || 1)]; if (!who) return;
+        scorers[s].push(who); if (m.league) { const e = top.get(who) || { name: who, team: s ? m.teamBName : m.teamAName, goals: 0 }; e.goals++; top.set(who, e); }
+      }));
+      const rating = new Map(), person = (who, s) => { if (!rating.has(who)) rating.set(who, { name: who, team: s ? m.teamBName : m.teamAName, goals: 0, saves: 0, pts: (m.result === (s ? 'B' : 'A')) ? 1 : 0 }); return rating.get(who); };
+      (d.log || []).forEach((kicks, s) => kicks.forEach((k, n) => {
+        const own = (d.members || [])[s] || [], opp = (d.members || [])[1 - s] || [];
+        const shooter = users.get(k.u) || own[n % (own.length || 1)], keeper = users.get(k.kp) || opp[n % (opp.length || 1)];
+        if (shooter && k.res === 'goal') { const p = person(shooter, s); p.goals++; p.pts += 3; }
+        if (keeper && k.res === 'save') { const p = person(keeper, 1 - s); p.saves++; p.pts += 4; }
+      }));
+      const motm = [...rating.values()].sort((x, y) => y.pts - x.pts)[0] || null;
+      return { motm, a: m.teamAName, b: m.teamBName, ga: m.goalsA, gb: m.goalsB, result: m.result, reason: m.reason, cup: m.league, stage: m.stage, vars: m.varCount || 0, at: m.finishedAt, scorers };
+    });
+    const upcoming = fixtures.filter(f => !f.matchId && byId.has(f.teamA) && byId.has(f.teamB)).map(f => ({ a: byId.get(f.teamA).name, b: byId.get(f.teamB).name, stage: f.stage, at: f.scheduledAt }))
+      .sort((x, y) => (x.at ? Date.parse(x.at) : Infinity) - (y.at ? Date.parse(y.at) : Infinity));
+    return { results, upcoming, standings, scorers: [...top.values()].sort((x, y) => y.goals - x.goals).slice(0, 10) };
+  }
+
+  async function playerProfile(uid) {
+    const [league, teams, lm, all] = await Promise.all([store.getPenLeague(), store.listTeams(), store.allLeaguePenMatches(), store.listPenMatches({ limit: 5000 })]);
+    const t = teams.find(x => CUP_TEAM_OK.includes(x.status) && x.members.some(m => m.userId === uid));
+    if (!t) throw err(404, 'PLAYER_NOT_FOUND', 'This player is not in an approved team.');
+    const name = t.members.find(m => m.userId === uid).username;
+    const byId = new Map(teams.map(x => [x.id, x])), entered = league.started && league.teams ? league.teams.map(x => byId.get(x)).filter(Boolean) : null;
+    const raw = Rules.computeStandings((entered || teams.filter(x => CUP_TEAM_OK.includes(x.status))).map(teamLite), lm), table = (entered && Elite.applyEliteTable(raw)) || raw;
+    const blank = () => ({ matches: 0, wins: 0, losses: 0, draws: 0, goals: 0, missed: 0, saves: 0, cleanSheets: 0, faced: 0, conceded: 0 }), stats = { cup: blank(), friendly: blank(), all: blank() }, history = [];
+    for (const m of all) {                                                  // newest first
+      const d = m.detail || {}, names = d.members || [];
+      const side = m.playerA === uid || (names[0] || []).includes(name) ? 0 : m.playerB === uid || (names[1] || []).includes(name) ? 1 : -1;
+      if (side < 0) continue;
+      let goals = 0, missed = 0, faced = 0, conceded = 0, saves = 0;
+      (d.log || []).forEach((kicks, sd) => kicks.forEach((k, n) => {       // older results have no ids: members took turns
+        const who = (key, group) => k[key] ? k[key] === uid : (names[group] || [name])[n % ((names[group] || [name]).length || 1)] === name;
+        if (sd === side && who('u', side)) { if (k.res === 'goal') goals++; else missed++; }
+        if (sd !== side && who('kp', side)) { faced++; if (k.res === 'goal') conceded++; else if (k.res === 'save') saves++; }
+      }));
+      const res = m.result === 'DRAW' ? 'D' : (m.result === 'A') === (side === 0) ? 'W' : 'L';
+      for (const s of [stats.all, stats[m.league ? 'cup' : 'friendly']]) { s.matches++; s[res === 'W' ? 'wins' : res === 'L' ? 'losses' : 'draws']++; s.goals += goals; s.missed += missed; s.saves += saves; s.faced += faced; s.conceded += conceded; if (faced && !conceded) s.cleanSheets++; }
+      history.push({ at: m.finishedAt, res, goals, missed, opponent: side ? m.teamAName : m.teamBName, score: side ? `${m.goalsB}-${m.goalsA}` : `${m.goalsA}-${m.goalsB}`, cup: m.league });
+    }
+    const i = table.findIndex(r => r.teamId === t.id);
+    return { player: { id: uid, username: name, captain: t.captainId === uid }, team: { id: t.id, name: t.name }, rank: i < 0 ? null : i + 1, of: table.length, stats, history: history.slice(0, 30) };
+  }
+
   async function teamProfile(viewer, id) {
     const t = await store.getTeamById(id);
     const seen = t && (LIVE.has(t.status) || (viewer && (viewer.role === 'OWNER' || t.members.some(m => m.userId === viewer.id))));
@@ -484,6 +539,6 @@ function createCore({ store, env = process.env }) {
     async listAudit(actor) { assertOwner(actor); return store.listAudit(150); },
   };
 
-  return { getTheme, authenticate, register, login, logout, me, changePassword, recover, bootstrapOwner, registerTeam, publicTeams, teamLogo, setCaptainByTeam, footballClubs, selectFootballClub, myFootballClub, penCup, teamProfile, penAdvance, admin, limiter, purge: () => store.purgeExpiredSessions() };
+  return { getTheme, authenticate, register, login, logout, me, changePassword, recover, bootstrapOwner, registerTeam, publicTeams, teamLogo, setCaptainByTeam, footballClubs, selectFootballClub, myFootballClub, penCup, teamProfile, tv, playerProfile, penAdvance, admin, limiter, purge: () => store.purgeExpiredSessions() };
 }
 module.exports = { createCore, publicUser, teamView };

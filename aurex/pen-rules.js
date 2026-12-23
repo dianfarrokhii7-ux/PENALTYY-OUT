@@ -45,7 +45,7 @@ function decide(kicks, goals) {
 /** Record a completed kick (never call it for a retake). entry = { res:'goal'|'save'|'post'|'miss', var?:bool, card?:string } */
 function applyKick(s, side, entry) {
   if (side !== shooterOf(s)) throw new Error('wrong kicker');
-  const e = { res: entry.res, var: !!entry.var, card: entry.card || null };
+  const e = { res: entry.res, var: !!entry.var, card: entry.card || null, u: entry.u || null, kp: entry.kp || null };
   s.kicks[side]++; if (e.res === 'goal') s.goals[side]++;
   s.log[side].push(e);
   return decide(s.kicks, s.goals);

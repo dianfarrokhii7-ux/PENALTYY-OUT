@@ -321,10 +321,43 @@ function teamIntro(list) {
   box.append(el('ti-title', 'AUREX CHAMPIONSHIP'), side(0), el('ti-vs', 'VS'), side(1));
   box.onclick = () => box.remove(); document.body.append(box); setTimeout(() => box.remove(), 6000);
 }
+/* broadcast stat cards above every player, 15 s between the intro and the first kick */
+function statCards(list, ready) {
+  const el = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; if (text != null) n.textContent = text; return n; };
+  const layer = el('div', 'scards'), end = Date.now() + 15000, bar = el('div', 'sc-timer');
+  const cards = list.map((a, i) => {
+    const c = el('div', 'scard sc-' + a.side), s = ready[i] && ready[i].stats.all;
+    c.append(el('b', '', a.username), el('small', '', a.team && a.team.name || ''));
+    if (s) {
+      const pct = (x, y) => y ? Math.round(x / y * 100) + '%' : '—', grid = el('div', 'sc-grid');
+      [['Matches', s.matches], ['Goals', s.goals], ['Conceded', s.conceded], ['Pens taken', s.goals + s.missed], ['Clean sheets', s.cleanSheets]].forEach(([n, v]) => { const t = el('div', ''); t.append(el('strong', '', v), el('span', '', n)); grid.append(t); });
+      c.append(grid);
+      [['⚽ Score chance', pct(s.goals, s.goals + s.missed)], ['🧤 Save chance', pct(s.saves, s.faced)]].forEach(([n, v]) => { const row = el('div', 'sc-pct'), meter = el('i', ''); meter.style.setProperty('--p', parseInt(v, 10) || 0); row.append(el('span', '', n), el('strong', '', v), meter); c.append(row); });
+    } else c.append(el('small', '', 'No stats yet'));
+    layer.append(c); return c;
+  });
+  layer.append(bar); document.body.append(layer);
+  const frame = () => {
+    const left = end - Date.now(); if (left <= 0 || !layer.isConnected) return layer.remove();
+    bar.style.width = left / 150 + '%';
+    const taken = [];
+    cards.forEach((c, i) => {
+      const at = Gfx.headPoint && Gfx.headPoint(i), w = c.offsetWidth, h = c.offsetHeight, side = list[i].side;
+      let x = at ? at.x - w / 2 : side ? innerWidth - w - 6 : 6, y = at ? at.y - h - 8 : innerHeight - h - 16;
+      x = Math.max(6, Math.min(innerWidth - w - 6, x)); y = Math.max(70, Math.min(innerHeight - h - 16, y));
+      if (taken.some(t => Math.abs(t.x - x) < w && Math.abs(t.y - y) < h)) x = side ? innerWidth - w - 6 : 6;
+      taken.push({ x, y }); c.style.transform = `translate(${x}px,${y}px)`;
+    });
+    requestAnimationFrame(frame);
+  };
+  frame();
+}
 function onMatchStart(d) {
   started = true; league = d.league; stage = d.stage || (d.league ? 'league' : 'friendly'); players = d.players; phase = 'intro';
   st = { kicks: [0, 0], goals: [0, 0], log: [[], []], first: d.first }; $('menu').classList.add('off'); show('hud', true); show('pad', false); Snd.unlock(); Snd.ambience();
   buildActors(); teamIntro(actorList);
+  const list = actorList, stats = list.map(a => fetch('/api/aurex/players/' + a.userId, { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null));
+  later(d.introMs, () => Promise.all(stats).then(ready => statCards(list, ready)));
   try { initGfx(); Gfx.setActors(actorList); } catch (e) { $('menu').classList.remove('off'); fatal('Graphics could not start: ' + e.message + '. Your browser/device needs WebGL — try Chrome or Safari, and turn on hardware acceleration.'); sock.emit('leave'); return; }
   const cer = d.ceremony || null, pre = cer ? (cer.preMs || 0) : 0, base = d.introMs - pre;
   Gfx.setClock(srv); renderBoard(); text('role', ''); text('hint', ''); show('runbar', false); show('power', false); show('curveui', false);

@@ -262,7 +262,7 @@ function create(url, env = process.env) {
         JOIN teams ta ON ta.id = m.team_a JOIN teams tb ON tb.id = m.team_b LEFT JOIN users ua ON ua.id = m.player_a LEFT JOIN users ub ON ub.id = m.player_b
         WHERE ($1::boolean = FALSE OR (m.league AND m.fixture_id IS NOT NULL)) ORDER BY m.finished_at DESC, m.id DESC LIMIT $2`, [!!leagueOnly, limit]);
       return r.rows.map(x => ({ id: x.id, teamA: x.team_a, teamB: x.team_b, playerA: x.player_a, playerB: x.player_b, goalsA: x.goals_a, goalsB: x.goals_b, kicksA: x.kicks_a, kicksB: x.kicks_b,
-        result: x.result, reason: x.reason, league: x.league, stage: x.stage, fixtureId: x.fixture_id, varCount: x.var_count, finishedAt: iso(x.finished_at), teamAName: x.ta_name, teamBName: x.tb_name, playerAName: x.ua_name || '?', playerBName: x.ub_name || '?' }));
+        result: x.result, reason: x.reason, league: x.league, stage: x.stage, fixtureId: x.fixture_id, varCount: x.var_count, detail: x.detail, finishedAt: iso(x.finished_at), teamAName: x.ta_name, teamBName: x.tb_name, playerAName: x.ua_name || '?', playerBName: x.ub_name || '?' }));
     },
     async allLeaguePenMatches() {
       const r = await q('SELECT id, team_a, team_b, goals_a, goals_b, result, finished_at FROM aurex_pen_matches WHERE league AND fixture_id IS NOT NULL ORDER BY finished_at, id');

@@ -387,3 +387,12 @@ body.rep #role{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 104px)}body.r
 .ti-title{color:#f5c84a;font-weight:800;letter-spacing:.2em}.ti-vs{font-size:28px;font-weight:900;color:#f5c84a}
 .ti-team{animation:tin .7s ease-out both}.ti-1{animation-delay:1.2s}.ti-name{font-size:clamp(24px,7vw,48px);font-weight:900}.ti-player{opacity:.8}
 @keyframes tin{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+/* pre-kick player stat cards */
+.scards{position:fixed;inset:0;z-index:40;pointer-events:none;overflow:hidden}
+.scard{position:absolute;top:0;left:0;width:min(230px,46vw);box-sizing:border-box;padding:8px;color:#fff;text-align:center;border-radius:14px;border-top:4px solid #f5c84a;background:linear-gradient(165deg,rgba(20,40,120,.94),rgba(4,8,28,.94));box-shadow:0 10px 30px #0009;animation:tin .5s ease-out;translate:0}
+.sc-1{border-top-color:#ff3d6e}.scard b{display:block;font-size:16px;text-transform:uppercase}.scard small{display:block;opacity:.7;font-size:11px}
+.sc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:6px 0}.sc-grid strong{display:block;font-size:17px;color:#f5c84a}.sc-grid span{font-size:9px;opacity:.8}
+.sc-pct{display:grid;grid-template-columns:1fr auto;font-size:11px;text-align:left;margin-top:4px}
+.sc-pct i{grid-column:1/-1;height:4px;border-radius:4px;background:linear-gradient(90deg,#35c486 calc(var(--p)*1%),#ffffff25 0)}
+.sc-timer{position:absolute;left:0;bottom:0;height:5px;background:#f5c84a}
+@media (max-height:520px){.scard{width:180px;padding:5px}.sc-grid span,.scard small{display:none}.sc-grid{grid-template-columns:repeat(5,1fr)}.sc-grid strong{font-size:14px}}

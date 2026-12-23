@@ -339,6 +339,13 @@ const makePerson = o => PPL.make(o), setPose = PPL.setPose, poses = PPL.poses, a
 
 /* ----------------------------------------------------------------------------- actors */
 /** list = [{ username, team, side }] – every human taking part (1 or 2 per team). Two bodies per person: outfield kit and goalkeeper kit. */
+/** Screen point just above actor i's head, or null when he is not on view. */
+Gfx.headPoint = function (i) {
+  const g = actors[i]; if (!g || !g.visible || !cam) return null;
+  const body = g.userData.out.visible ? g.userData.out : g.userData.gk.visible ? g.userData.gk : null; if (!body) return null;
+  const v = body.getWorldPosition(new THREE.Vector3()); v.y += 2.15; v.project(cam);
+  return v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 ? { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight } : null;
+};
 Gfx.setActors = function (list) {
   const home = list.find(i => i.side === 0 && i.look && i.look.stad); applyStadium(home && home.look.stad, home && home.look.c1 && [home.look.c1, home.look.c2]);
   actors.forEach(a => scene.remove(a)); if (ref) scene.remove(ref); actors = [];
