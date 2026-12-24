@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#02040c">
+<title>AUREX CHAMPIONSHIP</title>
+<style>
+@font-face{font-family:V;src:url(font/Vazirmatn-Regular.woff2)}@font-face{font-family:V;font-weight:700;src:url(font/Vazirmatn-Bold.woff2)}@font-face{font-family:V;font-weight:900;src:url(font/Vazirmatn-Black.woff2)}@font-face{font-family:O;font-weight:700;src:url(font/oswald.woff2)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;background:#02040c;color:#eef4ff;font-family:V,sans-serif}
+body{overflow:hidden}
+body::before{content:"";position:fixed;inset:-20%;background:radial-gradient(ellipse 45% 30% at 50% 28%,rgba(20,98,255,.38),transparent 70%),radial-gradient(ellipse 70% 25% at 50% 100%,rgba(20,98,255,.22),transparent 70%);animation:glow 5s ease-in-out infinite alternate}
+@keyframes glow{to{opacity:.6}}
+main{position:relative;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(12px,3vh,28px);padding:calc(16px + env(safe-area-inset-top)) 24px calc(16px + env(safe-area-inset-bottom))}
+.hero{width:min(86vw,44vh,420px);aspect-ratio:1;background:url(hero.jpg) center/cover;-webkit-mask:radial-gradient(closest-side,#000 82%,transparent);mask:radial-gradient(closest-side,#000 82%,transparent);animation:in .8s ease both}
+@keyframes in{from{opacity:0;transform:scale(.92)}}
+h1{font-family:O,sans-serif;direction:ltr;text-align:center;font-size:clamp(46px,14vw,72px);line-height:1;letter-spacing:.14em;text-indent:.14em;background:linear-gradient(#fff 30%,#9fb4d8);-webkit-background-clip:text;background-clip:text;color:transparent}
+h1 small{display:block;font-size:.28em;letter-spacing:.62em;text-indent:.62em;color:#4f95ff;margin-top:8px}
+nav{width:min(100%,360px);display:flex;flex-direction:column;gap:12px;animation:in .8s .15s ease both}
+.b{font:900 18px V,sans-serif;display:block;width:100%;text-align:center;text-decoration:none;color:#fff;border-radius:14px;padding:16px;border:1px solid rgba(130,175,255,.35);background:rgba(16,30,66,.65)}
+.b.p{border-color:#6aa8ff;background:linear-gradient(180deg,#2b7bff,#0a3fc4);box-shadow:0 8px 30px rgba(20,98,255,.45),inset 0 1px 0 rgba(255,255,255,.35)}
+.b:active{transform:scale(.97)}
+.b small{display:block;font-weight:400;font-size:12px;opacity:.75}
+#msg{color:#ffb0b0;font-size:13px;text-align:center;min-height:1em}
+#sheet{position:fixed;inset:0;background:rgba(1,3,10,.82);display:none;align-items:flex-end;justify-content:center;z-index:2}
+#sheet.on{display:flex}
+#sheet>div{width:min(100%,460px);max-height:94%;overflow:auto;background:#091128;border-top:2px solid #2b7bff;border-radius:22px 22px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+h2{font-size:18px;text-align:center}
+#teams{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;direction:ltr}
+#teams button{font:700 10px V,sans-serif;color:#dbe7ff;background:#0f1c40;border:2px solid transparent;border-radius:12px;padding:8px 4px}
+#teams img{display:block;width:100%;height:72px;object-fit:contain;margin-bottom:4px}
+#teams button.on{border-color:#4f95ff;background:#16306e}
+input{font:700 16px V,sans-serif;text-align:center;width:100%;padding:12px;border-radius:12px;border:1px solid #2a3d70;background:#050b1c;color:#fff;user-select:text;-webkit-user-select:text}
+@media (orientation:landscape) and (max-height:600px){main{flex-direction:row;flex-wrap:wrap;align-content:center;gap:24px}.hero{width:min(70vh,40vw)}.side{width:44%}}
+.side{display:flex;flex-direction:column;align-items:center;gap:clamp(12px,3vh,28px);width:100%}
+</style><link rel="manifest" href="/app/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/app/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AUREX CHAMPIONSHIP">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+</head><body>
+<main>
+  <div class="hero" role="img" aria-label="AUREX"></div>
+  <div class="side">
+    <h1>AUREX<small>CHAMPIONSHIP</small></h1>
+    <nav>
+      <a class="b p" href="https://penaltyy-out-1.onrender.com/aurex">ورود به مسابقات<small>آنلاین</small></a>
+      <button class="b" id="off">تمرین آفلاین<small>پنالتی مقابل کامپیوتر</small></button>
+    </nav>
+    <p id="msg"></p>
+    <p style="font-size:11px;opacity:.6;text-align:center">نصب روی آیفون: Share ← Add to Home Screen</p>
+  </div>
+</main>
+<div id="sheet"><div>
+  <h2>تیم خود را انتخاب کنید</h2>
+  <div id="teams"></div>
+  <input id="name" maxlength="14" placeholder="نام بازیکن">
+  <button class="b p" id="go">شروع</button>
+  <button class="b" id="close">بازگشت</button>
+</div></div>
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); }, get = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set = function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} };
+  var list = [['dashagh-bashian', 'Dashagh Bashian'], ['frenchfries', 'FrenchFries'], ['killerfrost', 'KillerFrost'], ['terminal-tafrihi-algdrz', 'Terminal Tafrihi'], ['stormdie', 'StormDie'], ['destorys', 'Destorys']], team = get('team') || list[0][0];
+  list.forEach(function (t) {
+    var b = document.createElement('button'); b.innerHTML = '<img alt="" src="offline/team-logos/' + t[0] + '.png">' + t[1]; b.className = t[0] === team ? 'on' : '';
+    b.onclick = function () { team = t[0]; [].forEach.call($('teams').children, function (c) { c.className = ''; }); b.className = 'on'; };
+    $('teams').appendChild(b);
+  });
+  $('name').value = get('name') || '';
+  $('off').onclick = function () { $('sheet').className = 'on'; };
+  $('close').onclick = function () { $('sheet').className = ''; };
+  $('go').onclick = function () { var n = $('name').value.trim() || 'Player'; set('team', team); set('name', n); location.href = 'offline/pen.html?team=' + team + '&name=' + encodeURIComponent(n); };
+  if (location.hash === '#neterror') $('msg').textContent = 'اتصال برقرار نشد. اینترنت را بررسی کنید.';
+})();
+</script>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/app/sw.js');navigator.serviceWorker.ready.then(function(){document.getElementById('msg').style.color='#7fe3a8';document.getElementById('msg').textContent='✓ حالت آفلاین آماده است'})}</script>
+</body></html>

@@ -1,0 +1,66 @@
+/* PLAYER CUSTOMIZE: menu panel with live 3D preview. Saved in this browser and sent to the server so everyone sees it. */
+(function () {
+'use strict';
+const KEY = 'aurexLook', $ = s => document.querySelector(s);
+let look = {}; try { look = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) {}
+const auto = ['', 'Default'];
+const TABS = {
+  Shirt: [['name', 'Name on back', 'text'], ['num', 'Number (1–99)', 'number'], ['sleeve', 'Sleeves', 'sel', [['', 'Short'], ['long', 'Long']]]],
+  Face: [['skin', 'Skin', 'sw', ['#f1c7a0', '#eab897', '#e0ac84', '#c68642', '#9a6a45', '#70482c', '#4e3020']], ['eye', 'Eye colour', 'sw', ['#4a2f1a', '#2a1a10', '#6a4a2a', '#3b5f7a', '#2f8fd0', '#5d7d3a', '#7d858c', '#b0761f']], ['style', 'Hair style', 'sel', [auto, ['buzz', 'Buzz'], ['short', 'Short'], ['quiff', 'Quiff'], ['curly', 'Curly'], ['long', 'Long'], ['mohawk', 'Mohawk'], ['bun', 'Bun'], ['bald', 'Bald']]], ['hair', 'Hair colour', 'sw', ['#0b0b0b', '#2a1a10', '#4a3320', '#9a7a44', '#e3c77a', '#a8401c', '#9b9b9e', '#2d5bff', '#ff3d8b']], ['beard', 'Beard', 'sel', [auto, ['0', 'Clean'], ['1', 'Stubble'], ['2', 'Full beard'], ['3', 'Moustache'], ['4', 'Goatee']]], ['beardC', 'Beard colour', 'color', '#2a1a10'], ['brow', 'Eyebrow colour', 'color', '#2a1a10']],
+  Body: [['height', 'Height', 'range', [0.95, 1.06]], ['build', 'Build', 'range', [0.9, 1.14]]],
+  Gear: [['boot', 'Boots', 'sw', ['#14161c', '#f2f3f5', '#c6ff00', '#ff6a00', '#2d5bff', '#ff3d8b', '#d4af37']], ['glove', 'Keeper gloves', 'sw', ['#f3f5f8', '#14161c', '#c6ff00', '#ff6a00', '#2d5bff']], ['band', 'Headband', 'sw', ['none', '#ffffff', '#14161c', '#d5122f', '#2d5bff']], ['wrist', 'Wristbands', 'sw', ['none', '#ffffff', '#14161c', '#d5122f', '#c6ff00']], ['captain', 'Captain armband', 'sel', [['', 'No'], ['1', 'Yes']]]]
+};
+const col = v => parseInt(v.slice(1), 16);
+window.AurexLook = { get: () => look, onSave: null };
+function open() {
+  const el = document.createElement('div'); el.id = 'cz'; el.innerHTML = `<canvas></canvas><aside><h2>PLAYER CUSTOMIZE</h2><div class="r" id="czT"></div><div id="czB"></div><p class="r"><button id="czS" class="on">Save</button><button id="czR">Reset</button><button id="czX">Close</button></p></aside>`; document.body.appendChild(el);
+  const d = { ...look }; let tab = 'Shirt', person = null, yaw = 0.4, drag = null, zoom = false, raf = 0, timer = 0, R = null, scene, cam;
+  const cv = el.querySelector('canvas');
+  try {
+    R = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); R.outputEncoding = THREE.sRGBEncoding; R.setClearColor(0x0a1028);
+    scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(32, 1, 0.1, 30);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x334466, 0.8)); const sun = new THREE.DirectionalLight(0xffffff, 0.8); sun.position.set(2, 3, 4); scene.add(sun);
+  } catch (_) {}
+  function build() {
+    if (!R) return; if (person) { scene.remove(person); person.traverse(m => { if (m.geometry) m.geometry.dispose(); }); }
+    const kit = d.kit ? { shirt: d.shirt || 'plain', c: [d.c1 || '#d5122f', d.c2 || '#ffffff'], trim: d.c2 || '#ffffff', shorts: col(d.shorts || '#15171d'), socks: col(d.socks || '#d5122f') } : { shirt: 'plain', c: ['#1d3fbf', '#ffffff'], trim: '#ffffff', shorts: 0x15171d, socks: 0x1d3fbf };
+    person = PenPeople.make({ name: d.name || 'PLAYER', num: d.num || 10, kit, numColor: '#ffffff', look: d });
+    person.traverse(m => { [].concat(m.material || []).forEach(x => { if (x.map) { x.map.encoding = THREE.sRGBEncoding; x.map.needsUpdate = true; } }); });
+    scene.add(person);
+  }
+  function frame(t) {
+    raf = requestAnimationFrame(frame); if (!R || !person) return;
+    const w = cv.clientWidth, h = cv.clientHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+    PenPeople.setPose(person, PenPeople.poses.idle(t / 1000)); PenPeople.animFace(person, t / 1000); person.rotation.y = yaw;
+    const y = zoom ? 1.74 * (d.height || 1) : 1; cam.position.set(0, y, zoom ? 1.15 : 4); cam.lookAt(0, y, 0); R.render(scene, cam);
+  }
+  function ui() {
+    const T = el.querySelector('#czT'), B = el.querySelector('#czB'); T.textContent = ''; B.textContent = '';
+    const make = (tag, parent, text) => { const n = document.createElement(tag); if (text != null) n.textContent = text; parent.appendChild(n); return n; };
+    Object.keys(TABS).forEach(k => { const b = make('button', T, k); b.className = k === tab ? 'on' : ''; b.onclick = () => { tab = k; zoom = k === 'Face'; yaw = zoom ? 0 : 0.4; ui(); }; });
+    const set = (k, v) => { d[k] = v; clearTimeout(timer); timer = setTimeout(build, 120); };
+    TABS[tab].forEach(([k, label, type, opt]) => {
+      make('label', B, label);
+      if (type === 'sw') { const row = make('div', B); row.className = 'r'; opt.forEach(c => { const b = make('button', row, c === 'none' ? '✕' : ''); b.className = 'sw' + (d[k] === c ? ' on' : ''); if (c !== 'none') b.style.background = c; b.onclick = () => { set(k, c); ui(); }; }); return; }
+      const i = make(type === 'sel' ? 'select' : 'input', B);
+      if (type === 'sel') opt.forEach(([v, n]) => { make('option', i, n).value = v; }); else i.type = type;
+      if (type === 'range') { i.min = opt[0]; i.max = opt[1]; i.step = 0.01; }
+      if (k === 'name') i.maxLength = 12;
+      i.value = d[k] != null ? d[k] : type === 'color' ? opt : type === 'range' ? 1 : '';
+      i.oninput = () => set(k, k === 'num' ? i.value.replace(/\D/g, '').slice(0, 2) : i.value);
+    });
+  }
+  const close = () => { cancelAnimationFrame(raf); clearTimeout(timer); if (R) { R.dispose(); R.forceContextLoss(); } el.remove(); };
+  cv.onpointerdown = e => { drag = e.clientX; cv.setPointerCapture(e.pointerId); }; cv.onpointerup = () => { drag = null; };
+  cv.onpointermove = e => { if (drag != null) { yaw += (e.clientX - drag) * 0.012; drag = e.clientX; } };
+  el.addEventListener('keydown', e => e.stopPropagation());
+  el.querySelector('#czX').onclick = close;
+  el.querySelector('#czR').onclick = () => { Object.keys(d).forEach(k => delete d[k]); ui(); build(); };
+  el.querySelector('#czS').onclick = () => { look = { ...d }; try { localStorage.setItem(KEY, JSON.stringify(look)); } catch (_) {} if (window.AurexLook.onSave) window.AurexLook.onSave(look); close(); };
+  ui(); build(); raf = requestAnimationFrame(frame);
+}
+const at = $('#bQuick');
+if (at) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn big alt'; b.textContent = '👕 PLAYER CUSTOMIZE'; b.onclick = open; at.parentNode.insertBefore(b, at); }
+// opened straight from the Championship page
+if (at && location.hash === '#customize') { history.replaceState(null, '', location.pathname + location.search); open(); }
+})();

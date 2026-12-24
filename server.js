@@ -13,6 +13,7 @@ const io = new Server(srv, {
   pingTimeout: 20000,
 });
 app.disable('x-powered-by');
+app.use('/app', express.static(path.join(__dirname, 'app')));
 // Only the client files are public — server-side sources (server.js, friendly.js, package.json…) are never served.
 const PUBLIC = new Set(['competitive.html','competitive.css','competitive.js','index.html', 'friendly.html', 'style.css', 'friendly.css', 'game.js', 'friendly-game.js', 'shared.js', 'lineup.js', 'gamepad.js', 'scoreboard.png', 'aurex-ui.css', 'aurex-ui.js', 'aurex-logo.png', 'aurex-logo-sm.png']);
 
