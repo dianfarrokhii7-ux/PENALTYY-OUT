@@ -1,0 +1,19 @@
+@font-face{font-family:V;font-weight:400;src:url(../font/Vazirmatn-Regular.woff2)}@font-face{font-family:V;font-weight:700 900;src:url(../font/Vazirmatn-Bold.woff2)}
+:root{--body:V,system-ui,sans-serif}
+#menu .screen{background:linear-gradient(rgba(2,6,22,.45),rgba(2,6,22,.8)),url(../bg.jpg) center/cover}
+.screen h1,.screen h2{text-shadow:0 0 18px #2b8cff,0 3px 0 #0a2a80}
+.btn,#cerSkip,#fpTools button,.repbtns button{font-family:var(--body)!important;font-weight:900!important;color:#fff!important;border:0!important;border-radius:0!important;clip-path:polygon(16px 0,calc(100% - 16px) 0,100% 50%,calc(100% - 16px) 100%,16px 100%,0 50%);background:linear-gradient(#59b4ff,#1668ff) top/100% 2px no-repeat,linear-gradient(#1668ff,#59b4ff) bottom/100% 2px no-repeat,linear-gradient(180deg,#14367e,#050d2b)!important;padding-left:24px!important;padding-right:24px!important}
+.btn.big{background:linear-gradient(180deg,#2f86ff,#08319c)!important}
+.btn:active,#pad button:active{filter:brightness(1.6)}
+.teamcard,.pcard{background:linear-gradient(160deg,rgba(17,45,108,.92),rgba(3,9,30,.92))!important;border:2px solid #2b8cff!important;box-shadow:0 0 18px rgba(30,120,255,.6),inset 0 0 18px rgba(30,120,255,.25)}
+#pad button{color:#fff;border:2px solid #3f9dff;background:radial-gradient(circle at 50% 30%,rgba(45,120,255,.85),rgba(4,12,40,.85));box-shadow:0 0 12px rgba(30,120,255,.75),inset 0 0 10px rgba(120,190,255,.4)}
+#role,#curveui,#power,#runbar,#callbox,#var{border:1px solid #2b8cff!important;box-shadow:0 0 16px rgba(30,120,255,.55)}
+#menu:has(>.screen:not(.hide)){background:linear-gradient(rgba(2,6,22,.35),rgba(2,6,22,.7)),url(../bg.jpg) center/cover}
+#menu .screen{background:none!important}
+.back{display:inline-block;padding:8px 26px;border:1px solid #3f9dff;border-radius:99px;color:#fff;text-decoration:none;box-shadow:0 0 12px rgba(30,120,255,.7)}
+#cz{font-family:var(--body);background:linear-gradient(rgba(2,6,22,.5),rgba(2,6,22,.85)),url(../bg.jpg) center/cover!important}
+#cz aside{background:rgba(5,14,44,.9)!important;border-left:2px solid #2b8cff;box-shadow:0 0 24px rgba(30,120,255,.6)}
+#cz button:not(.sw){color:#fff!important;border:1px solid #3f9dff!important;border-radius:0!important;clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%);background:#0e255c!important;padding:8px 18px!important}
+#cz button.on:not(.sw){background:linear-gradient(#2f86ff,#08319c)!important}
+#cz input,#cz select{background:#050d2b;color:#fff;border:1px solid #2b8cff}
+@media (max-height:500px){#scrHome .logo{display:none}}

@@ -6,6 +6,7 @@
 <link rel="icon" type="image/png" href="aurex-logo-sm.png">
 <link rel="stylesheet" href="aurex-pen.css">
 <style>#bCreate,#scrHome .row,#bShare,#fsBtn{display:none!important}#fpHint{margin-top:48px}</style>
+<link rel="stylesheet" href="aurex-theme.css">
 <link rel="manifest" href="/app/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/app/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -83,7 +84,7 @@
 </div>
 
 <div id="menu">
-  <section id="scrBoot" class="screen"><img class="logo" src="aurex-logo.png" alt=""><h1>AUREX <span>ELITE</span></h1><p class="sub" id="bootMsg">Connecting…</p><a class="btn alt" id="bootLink" href="../index.html" hidden>Open AUREX</a></section>
+  <section id="scrBoot" class="screen"><img class="logo" src="aurex-logo.png" alt=""><h1>AUREX <span>ELITE</span></h1><p class="sub" id="bootMsg">در حال اتصال…</p><a class="btn alt" id="bootLink" href="../index.html" hidden>Open AUREX</a></section>
   <section id="scrHome" class="screen hide">
     <img class="logo sm" src="aurex-logo.png" alt=""><h1>PENALTY <span>CUP</span></h1>
     <div class="teamcard" id="myTeam"><img alt="" id="myCrest"><div><b id="myTeamName"></b><span id="myPlayer"></span></div></div>
@@ -100,16 +101,16 @@
     <div id="repList"></div><p class="err" id="repErr"></p>
     <a class="back" href="../index.html">← منوی اصلی</a>
   </section>
-  <section id="scrQueue" class="screen hide"><h2>Looking for an opponent…</h2><div class="spin"></div><p class="sub">You are matched with a player from another AUREX team.</p><button class="btn alt" id="bCancel">Cancel</button></section>
+  <section id="scrQueue" class="screen hide"><h2>در حال پیدا کردن حریف…</h2><div class="spin"></div><p class="sub">حریف شما کامپیوتر است.</p><button class="btn alt" id="bCancel">لغو</button></section>
   <section id="scrLobby" class="screen hide">
     <h2>Room <b id="roomCode" class="code"></b></h2><p class="hosttag" id="roomHostTag"></p><p class="sub" id="lobbyMsg">Share this code with the opponent.</p>
     <div class="vsrow"><div class="pcard" id="lp0"></div><div class="vs">VS</div><div class="pcard" id="lp1"></div></div>
     <p class="sub" id="modeNote"></p>
-    <button class="btn big" id="bReady" disabled>Ready</button><button class="btn big hide" id="bStart" type="button" disabled>▶ START MATCH</button><button class="btn alt" id="bLeave">Leave</button>
+    <button class="btn big" id="bReady" disabled>آماده‌ام</button><button class="btn big hide" id="bStart" type="button" disabled>▶ START MATCH</button><button class="btn alt" id="bLeave">خروج</button>
   </section>
   <section id="scrEnd" class="screen hide">
     <h2 id="endTitle"></h2><div class="bigscore" id="endScore"></div><p class="sub" id="endTeams"></p><p class="tagline" id="endMode"></p><p class="sub" id="endWhy"></p>
-    <div class="row" id="endBtns"><a class="btn big" href="../index.html">منوی اصلی</a><a class="btn alt" href="pen.html" onclick="location.reload();return false">Play again</a></div>
+    <div class="row" id="endBtns"><a class="btn big" href="../index.html">منوی اصلی</a><a class="btn alt" href="pen.html" onclick="location.reload();return false">بازی دوباره</a></div>
     <button class="btn big hide" id="bRepBack" type="button">📺 Back to live matches</button>
     <div class="row"><button class="btn alt" id="bShare" type="button">Share result card</button></div><p class="sub" id="shareMsg" role="status"></p>
   </section>

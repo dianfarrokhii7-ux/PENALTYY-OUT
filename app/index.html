@@ -32,24 +32,33 @@ h2{font-size:18px;text-align:center}
 input{font:700 16px V,sans-serif;text-align:center;width:100%;padding:12px;border-radius:12px;border:1px solid #2a3d70;background:#050b1c;color:#fff;user-select:text;-webkit-user-select:text}
 @media (orientation:landscape) and (max-height:600px){main{flex-direction:row;flex-wrap:wrap;align-content:center;gap:24px}.hero{width:min(70vh,40vw)}.side{width:44%}}
 .side{display:flex;flex-direction:column;align-items:center;gap:clamp(12px,3vh,28px);width:100%}
+
+body::before{inset:-4%;background:url(bg.jpg) center/cover;animation:none}
+main{padding:0}
+#art{position:relative;width:min(100vw,calc(100vh*1672/941));aspect-ratio:1672/941;background:url(menu.jpg) center/100% 100%;direction:ltr}
+.hot{position:absolute;background:none;border:0;border-radius:3vh}
+.hot:active{background:rgba(80,160,255,.22);box-shadow:0 0 30px #2b8cff}
+#msg{position:absolute;left:25%;right:25%;bottom:1%;direction:rtl;text-shadow:0 1px 4px #000}
+.modal,#sheet{position:fixed;inset:0;background:rgba(1,3,12,.8);display:none;align-items:center;justify-content:center;z-index:2;padding:10px}
+.modal.on,#sheet.on{display:flex}
+.modal>div,#sheet>div{width:min(100%,620px);max-height:100%;overflow:auto;background:linear-gradient(160deg,#0b1b44,#030817);border:2px solid #2b8cff;border-radius:16px;box-shadow:0 0 28px rgba(30,120,255,.7),inset 0 0 24px rgba(30,120,255,.25);padding:14px;gap:8px;display:flex;flex-direction:column;text-align:center}
+.modal p{line-height:2;font-size:14px}
+#teams{grid-template-columns:repeat(6,1fr);gap:6px}#teams img{height:52px}
+#teams button.on{border-color:#4fb0ff;box-shadow:0 0 14px #2b8cff}
+input{padding:8px}
+.b{padding:9px;clip-path:polygon(14px 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,14px 100%,0 50%);border-radius:0;border:0;background:#132a63}
+#rot{display:none;position:fixed;left:0;right:0;bottom:calc(24px + env(safe-area-inset-bottom));text-align:center;font-size:14px;text-shadow:0 1px 6px #000}
+@media (orientation:portrait){#rot{display:block}}
 </style><link rel="manifest" href="/app/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/app/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="AUREX CHAMPIONSHIP">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 </head><body>
-<main>
-  <div class="hero" role="img" aria-label="AUREX"></div>
-  <div class="side">
-    <h1>AUREX<small>CHAMPIONSHIP</small></h1>
-    <nav>
-      <a class="b p" href="https://penaltyy-out-1.onrender.com/aurex">ورود به مسابقات<small>آنلاین</small></a>
-      <button class="b" id="off">تمرین آفلاین<small>پنالتی مقابل کامپیوتر</small></button>
-    </nav>
-    <p id="msg"></p>
-    <p style="font-size:11px;opacity:.6;text-align:center">نصب روی آیفون: Share ← Add to Home Screen</p>
-  </div>
-</main>
+<main><div id="art"><button class="hot" id="online" aria-label="ورود به مسابقات آنلاین" style="left:44.74%;top:26.57%;width:53.47%;height:24.44%"></button><button class="hot" id="off" aria-label="تمرین آفلاین" style="left:47.67%;top:54.20%;width:49.34%;height:23.38%"></button><button class="hot" id="about" aria-label="درباره بازی" style="left:1.44%;top:87.14%;width:16.75%;height:9.35%"></button><button class="hot" id="exit" aria-label="خروج" style="left:83.37%;top:87.14%;width:15.19%;height:9.35%"></button><p id="msg"></p></div></main>
+<div id="quit" class="modal"><div><h2>خروج</h2><p>در آیفون برای خروج، از پایین صفحه به بالا بکشید.</p><button class="b p" id="quitClose">بازگشت به بازی</button></div></div>
+<p id="rot">برای نمای کامل، گوشی را افقی بگیرید ⟳</p>
+<div id="info" class="modal"><div><h2>درباره بازی</h2><p>AUREX CHAMPIONSHIP — نسخه ۳٫۰<br>آنلاین: مسابقه با بازیکنان دیگر (نیاز به اینترنت).<br>آفلاین: ضربات پنالتی مقابل کامپیوتر؛ پنج ضربه و سپس مرگ ناگهانی.<br>نصب روی آیفون: Share ← Add to Home Screen</p><button class="b p" id="infoClose">بازگشت</button></div></div>
 <div id="sheet"><div>
   <h2>تیم خود را انتخاب کنید</h2>
   <div id="teams"></div>
@@ -67,6 +76,11 @@ input{font:700 16px V,sans-serif;text-align:center;width:100%;padding:12px;borde
     $('teams').appendChild(b);
   });
   $('name').value = get('name') || '';
+  $('online').onclick = function () { location.href = 'https://penaltyy-out-1.onrender.com/aurex'; };
+  $('about').onclick = function () { $('info').className = 'modal on'; };
+  $('infoClose').onclick = function () { $('info').className = 'modal'; };
+  $('exit').onclick = function () { window.close(); $('quit').className = 'modal on'; };
+  $('quitClose').onclick = function () { $('quit').className = 'modal'; };
   $('off').onclick = function () { $('sheet').className = 'on'; };
   $('close').onclick = function () { $('sheet').className = ''; };
   $('go').onclick = function () { var n = $('name').value.trim() || 'Player'; set('team', team); set('name', n); location.href = 'offline/pen.html?team=' + team + '&name=' + encodeURIComponent(n); };
